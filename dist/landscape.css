@@ -58,3 +58,18 @@ footer{bottom:max(10px,env(safe-area-inset-bottom))}
 #msg,body:not(.waiting) #msg{bottom:auto;top:23%;left:auto;right:var(--gap);transform:none;width:26vw}
 #hint{width:26vw}
 }
+#aim button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 0;min-height:42px}
+#aim span{font-size:12px;font-weight:600;color:#ffcf86}
+#aim .open{color:#cfff48}
+#aim .on span{color:#143252}
+@media(orientation:landscape){
+ #msg,body:not(.waiting) #msg{top:23%;bottom:auto;right:var(--gap);left:auto;width:25vw;transform:none}
+ #move{bottom:calc(var(--bottom) + clamp(42px,6vh,56px) + 22px)}
+ #track{bottom:calc(var(--bottom) + 16px)}
+}
+@media(orientation:portrait){
+ #rotate{top:0;left:0;width:100%;background:#081c38;font-size:12px;padding:2px}
+ header{padding-top:19px}
+ section{top:66px}
+ #aim button{width:28vw}
+}
