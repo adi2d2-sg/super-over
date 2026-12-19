@@ -30,8 +30,9 @@ let ad=ads[Math.abs(j)%2].clone();g.add(ad);ad.position.set(0,.8,-46)
 if(Math.abs(j)%5===3||Math.abs(j)===2&&innerWidth<600){box(g,navy,0,9,-53,.45,19,.5);box(g,navy,0,18,-53,6,3,.4);for(let i=-3;i<=3;i++)for(let r=-1;r<=1;r++)box(g,white,i*.8,18+r*.8,-52.7,.67,.66,.1)}
 }
 crowd.count=n;S.add(crowd)
+const fieldPlayers=[]
 function player(x,z,c,bat=false){
-let p=group(S,x,0,z)
+let p=group(S,x,0,z);if(!bat)fieldPlayers.push(p)
 box(p,0x36632b,.28,.028,.16,.65,.008,.33,orb).material.transparent=true;p.children[0].material.opacity=.4
 for(let a of [-1,1]){
 const leg=group(p,a*.14,.94,0)
@@ -91,9 +92,33 @@ if(document.fullscreenEnabled){
 }
 let aim=0,spot=.65,windowSize,pace
 const directions=Array.from(el('aim').children)
+const mapDialog=el('fieldMap')
+function drawField(){
+ const gap=cover.indexOf('Gap')
+ const ends=['12,102','80,149','148,102']
+ const dots=fieldPlayers.map(p=>'<circle cx="'+(80-p.position.x*1.72)+'" cy="'+(63-p.position.z*1.72)+'" r="3.7" fill="#ffca38" stroke="#533a0d" stroke-width="1"/>').join('')
+ const graphic='<svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="77" fill="#17724c" stroke="#bdedd6"/><circle cx="80" cy="80" r="46" fill="#258558" stroke="#abe6be" stroke-dasharray="3 3"/><rect x="75" y="60" width="10" height="41" fill="#dab680"/><path d="M80 63 L'+ends[gap]+'" stroke="#caff34" stroke-width="9" opacity=".75"/><path d="M80 63 L'+ends[aim+1]+'" stroke="white" stroke-dasharray="4 3" stroke-width="2"/>'+dots+'<circle cx="80" cy="63" r="4" fill="#328aff" stroke="white"/></svg>'
+ el('mini').innerHTML=graphic
+ el('largeMap').innerHTML=graphic
+ el('mapRows').innerHTML=cover.map((zone,i)=>'<div class="'+(i===aim+1?'selected':'')+'">'+['Left','Straight','Right'][i]+'<span class="'+(i===gap?'gap':'')+'">'+zone+'</span></div>').join('')
+}
+let mapPause
+function toggleMap(){
+ if(mapDialog.open){
+ const elapsed=performance.now()-mapPause
+ if(state==='flight')start+=elapsed
+ if(state==='result')hit+=elapsed
+ mapDialog.close()
+ }else if(!modal.open){
+ drawField();mapPause=performance.now();mapDialog.showModal()
+ }
+}
+el('mapBtn').onclick=el('returnGame').onclick=toggleMap
+mapDialog.oncancel=e=>{e.preventDefault();toggleMap()}
+mapDialog.onclick=e=>{if(e.target===mapDialog)toggleMap()}
 function choose(d){
  if(state!=='ready'&&state!=='flight')return
- aim=d
+ aim=d;drawField()
  directions.forEach((b,i)=>{b.className=i===d+1?'on':'';b.setAttribute('aria-pressed',i===d+1)})
 }
 directions.forEach((b,i)=>b.onclick=()=>choose(i-1))
@@ -138,7 +163,7 @@ function scoreShot(zone,loft,quality){
  return (loft?aerial:ground)[zone][quality]
 }
 function prepare(){
- placeField()
+ placeField();drawField()
  const [kind,side,change]=bag.pop()
  line=side;slow=change
  const [name,meters,h]=types[kind]
@@ -239,19 +264,21 @@ const feedback=missed?(gap>=3?'Out of reach':'Missed it'):caught?'Caught · '+zo
 if(last==='W')wickets++;else runs+=last
 balls.push(last);board();state='result';hit=performance.now();dir=-aim*.85;contact=t
 tone(last==='W'?125:540,.18);ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),feedback,target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress())}
-function act(){if(modal.open)return
+function act(){if(modal.open||mapDialog.open)return
 if(!audio&&window.AudioContext)audio=new AudioContext()
 if(state==='ready'){state='flight';start=performance.now();delivery();el('pin').style.left='0';ui('SWING',plan,'Swing in the green zone • Tap or Space');tone(320)}
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-550)/duration))}
 action.onclick=act;R.domElement.onclick=act
 onkeydown=e=>{
+if(e.code==='KeyM'&&!e.repeat){toggleMap();return}
+if(mapDialog.open)return
 if(!modal.open&&['KeyQ','KeyE'].includes(e.code))shift(crease+(e.code==='KeyQ'?-1:1))
 
 if(!modal.open&&['KeyF','KeyB'].includes(e.code))stance(e.code==='KeyB')
 const keys={KeyA:-1,KeyS:0,KeyD:1,ArrowLeft:-1,ArrowUp:0,ArrowDown:0,ArrowRight:1}
 if(!modal.open&&e.code in keys){e.preventDefault();choose(keys[e.code]);return}
 if(e.code==='Space'&&!modal.open){e.preventDefault();if(!e.repeat)act()}}
-function frame(now){requestAnimationFrame(frame);if(modal.open)return
+function frame(now){requestAnimationFrame(frame);if(modal.open||mapDialog.open)return
 let live=state==='flight',q=state==='result'?(now-hit)/1000:0,t=live?(now-start-550)/duration:-1
 bowler.position.x=live?1.25+Math.min(1.25,Math.max(0,-t*3)):2.5
 bowler.position.z=live?-20+Math.min(0,t*10):-22
