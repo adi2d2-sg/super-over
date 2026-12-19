@@ -237,39 +237,69 @@ function mapAim(e){
 diagram.onpointerdown=e=>{diagram.setPointerCapture(e.pointerId);mapAim(e)}
 diagram.onpointermove=e=>{if(diagram.hasPointerCapture(e.pointerId))mapAim(e)}
 function inputMode(){
+ el('pitchInput').hidden=!swipe||state!=='flight'
  el('mode').textContent=swipe?'Swipe mode':'Classic mode'
  el('aim').hidden=swipe||state==='result'
  el('mode').hidden=state!=='ready';el('mode').title=swipe?'Switch to Classic':'Switch to Swipe'
 }
 el('mode').onclick=()=>{swipe=!swipe;inputMode();fitPitch()}
 const trail=el('trail')
-function stopGesture(){gesture=null;trail.hidden=true}
-for(const surface of [R.domElement,action]){
- surface.onpointerdown=e=>{
-  if(!swipe||state!=='flight'||gesture||!e.isPrimary)return
-  surface.setPointerCapture(e.pointerId)
-  gesture={x:e.clientX,y:e.clientY,time:performance.now(),id:e.pointerId}
- }
- surface.onpointermove=e=>{
-  if(!gesture||gesture.id!==e.pointerId)return
-  const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y
+function stopGesture(){if(gesture&&state==='flight')action.textContent='SWIPE';gesture=null;trail.hidden=true}
+const pitchInput=el('pitchInput')
+function eventTime(e){
+ const now=performance.now()
+ return e.timeStamp>0&&Math.abs(e.timeStamp-now)<1000?e.timeStamp:now
+}
+function sample(e){
+ if(!gesture||gesture.id!==e.pointerId)return
+ const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y
+ const d=Math.hypot(dx,dy)
+ if(d>=6){
+  gesture.dx=dx;gesture.dy=dy
+  gesture.speed=Math.max(gesture.speed,d/Math.max(35,eventTime(e)-gesture.time))
+  action.textContent='RELEASE'
   trail.hidden=false
-  Object.assign(trail.style,{left:gesture.x+'px',top:gesture.y+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'})
+  Object.assign(trail.style,{left:gesture.x+'px',top:gesture.y+'px',width:d+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'})
  }
- surface.onpointercancel=stopGesture
+}
+function cancelSwipe(e){
+ if(gesture&&gesture.id===e.pointerId){
+  stopGesture()
+  if(state==='flight')action.textContent='SWIPE'
+ }
+}
+for(const surface of [pitchInput,action]){
+ surface.onpointerdown=e=>{
+  if(!swipe||state!=='flight'||gesture||e.isPrimary===false||modal.open||mapDialog.open)return
+  e.preventDefault?.()
+  try{surface.setPointerCapture(e.pointerId)}catch{}
+  gesture={x:e.clientX,y:e.clientY,time:eventTime(e),id:e.pointerId,speed:0}
+  el('hint').textContent='Drag to aim · Release in green'
+ }
+ surface.onpointermove=sample
+ surface.onpointercancel=surface.onlostpointercapture=cancelSwipe
  surface.onpointerup=e=>{
   if(!gesture||gesture.id!==e.pointerId)return
-  const {x,y,time}=gesture;stopGesture()
-  const dx=e.clientX-x,dy=e.clientY-y,d=Math.hypot(dx,dy)
-  if(d<14||state!=='flight')return
-  const now=performance.now()
-  angle=Math.atan2(dx,dy);aim=Math.sin(angle)
-  power=Math.min(1.06,.68+.55*d/Math.max(30,now-time))
-  resolve((now-start-550)/duration)
+  sample(e)
+  const g=gesture,now=eventTime(e)
+  stopGesture()
+  if(state!=='flight'||modal.open||mapDialog.open)return
+  if(!g.speed){
+   el('hint').textContent='Drag a little farther, then release'
+   action.textContent='SWIPE'
+   return
+  }
+  angle=Math.atan2(g.dx,g.dy);aim=Math.sin(angle)
+  power=Math.min(1.06,.78+.48*g.speed)
+  // Allow a short flick started in green to finish just beyond the band.
+  const release=(now-start-550)/duration
+  const began=(g.time-start-550)/duration
+  const timing=release>1+windowSize&&Math.abs(began-1)<=windowSize&&now-g.time<=210?began:release
+  resolve(timing)
   drawField()
  }
- surface.onclick=()=>{if(state==='ready'||!swipe)act()}
 }
+action.onclick=R.domElement.onclick=()=>{if(state==='ready'||!swipe)act()}
 function prepare(){
  placeField();drawField()
  const [kind,side,change]=bag.pop()
@@ -319,6 +349,7 @@ function delivery(){
  spot=next
  power=1;duration=(swipe?125:0)+(slow?1260:840)+Math.random()*150
  windowSize=(swipe?1.35:1)*[1.12,1,.84,.72,.6][Math.abs(lane-crease)]*footFactor()*(high?.046:.067)*(1-.18*Math.random())
+ if(swipe)windowSize=Math.max(windowSize,95/duration)
  pace=spot/duration
  track.style.setProperty('--spot',spot*100+'%')
  track.style.setProperty('--radius',windowSize*spot*100+'%')
@@ -361,17 +392,18 @@ function popup(end){
 el('help').onclick=()=>popup(false);el('reset').onclick=()=>begin(tied?round+1:1)
 function resumeGame(){if(state==='end')return begin(tied?round+1:1);start+=performance.now()-paused;modal.close()}
 el('resume').onclick=resumeGame;modal.oncancel=e=>{e.preventDefault();resumeGame()}
-function resolve(t){let err=Math.abs(t-1),perfect=err<=windowSize
+function resolve(t,timeout=false){let err=Math.abs(t-1),perfect=err<=windowSize
 ring.visible=false
 const poor=high&&length==='Yorker'||!high&&length==='Bouncer'
-const gap=Math.abs(lane-crease),missed=err>.21||gap>=3
+const gap=Math.abs(lane-crease),missed=timeout||err>(swipe?.265:.21)||gap>=3
+const held=!!gesture
 stopGesture()
 const quality=perfect?1:err<.125?.81:.56
 const strength=quality*power*(poor?.74:1)*(gap===2?.69:1)
 shot=missed?null:trace(angle,high,strength)
 last=missed?(line===0&&height<.8?'W':0):shot.runs
 contactMade=!missed;caught=contactMade&&last==='W'
-const feedback=missed?(gap>=3?'Out of reach':'Missed it'):caught?'Caught in the field':last===6?'Cleared the rope':last===4?'Through the gap':poor?'Wrong shot for length':gap===2?'Stretched for it':shot.d>25?'Stopped in the deep':'Fielded inside the ring'
+const feedback=missed?(timeout?(held?'Release sooner':'No swing detected'):gap>=3?'Out of reach':t<1?'Swung too early':'Swung too late'):caught?'Caught in the field':last===6?'Cleared the rope':last===4?'Through the gap':poor?'Wrong shot for length':gap===2?'Stretched for it':shot.d>25?'Stopped in the deep':'Fielded inside the ring'
 if(last==='W')wickets++;else runs+=last
 balls.push(last);board();state='result';hit=performance.now();dir=-aim*.85;contact=t
 tone(last==='W'?125:540,.18);ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),feedback,target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress())}
@@ -401,7 +433,8 @@ if(live){
 el('pin').style.left=Math.max(0,Math.min(99,t*duration*pace*100))+'%'
 ball.visible=t>=0
 flight(Math.max(0,t))
-if(t>=Math.min(1.31,1/spot))resolve(1.31)}
+track.className=Math.abs(t-1)<=windowSize?"active":""
+if(t>=(swipe?1.32:Math.min(1.31,1/spot)))resolve(1.32,true)}
 if(state==='result'){
 bat.position.x= .44+reach;bat.rotation.x=.1+Math.min(1,q*4)*(high?2.9:2.3);bat.rotation.z=.62-Math.min(1,q*5)*1.3
 ball.visible=true

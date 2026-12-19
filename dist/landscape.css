@@ -102,3 +102,10 @@ body.waiting:has(#aim:not([hidden])) #mode{top:106px;height:33px}
 #fieldMap button{padding:7px}
 #mapTitle{font-size:20px}
 }
+body::after{pointer-events:none}
+#pitchInput{position:fixed;inset:0;touch-action:none;cursor:crosshair;-webkit-touch-callout:none}
+#pitchInput:not([hidden])~header{position:relative;pointer-events:none}
+#pitchInput:not([hidden])~header button{pointer-events:auto}
+#pitchInput:not([hidden])~section,#pitchInput:not([hidden])~footer,#pitchInput:not([hidden])~#rotate{pointer-events:none}
+#pitchInput:not([hidden])~footer #action{pointer-events:auto;touch-action:none;-webkit-touch-callout:none}
+#track.active{box-shadow:0 0 12px #dcff43}
