@@ -34,9 +34,11 @@ function player(x,z,c,bat=false){
 let p=group(S,x,0,z)
 box(p,0x36632b,.28,.028,.16,.65,.008,.33,orb).material.transparent=true;p.children[0].material.opacity=.4
 for(let a of [-1,1]){
-box(p,c,a*.165,.53,0,.23,.85,.25).rotation.z=a*.09
-box(p,white,a*.21,.09,-.055,.25,.15,.4)
-if(bat)box(p,white,a*.21,.38,-.12,.25,.53,.13)
+const leg=group(p,a*.14,.94,0)
+if(bat)p[a<0?'frontLeg':'backLeg']=leg
+box(leg,c,a*.025,-.41,0,.23,.85,.25).rotation.z=a*.09
+box(leg,white,a*.07,-.85,-.055,.25,.15,.4)
+if(bat)box(leg,white,a*.07,-.56,-.12,.25,.53,.13)
 }
 box(p,c,0,1.18,0,.58,.68,.34);box(p,navy,0,.9,0,.59,.07,.35)
 box(p,skin,0,1.72,0,.205,.24,.205,orb);box(p,bat?navy:c,0,1.84,0,.235,.205,.24,orb);box(p,bat?navy:c,0,1.82,-.18,.44,.045,.36)
@@ -91,13 +93,29 @@ function simulate(limit=Infinity){
  }
  aiWickets=out;return total
 }
+let backFoot=false
+function stance(back){
+ if(state!=='ready')return
+ backFoot=back
+ for(const key of ['front','back']){
+ const active=(key==='back')===back
+ el(key).className=active?'on':''
+ el(key).setAttribute('aria-pressed',active)
+ }
+}
+el('front').onclick=()=>stance(false)
+el('back').onclick=()=>stance(true)
+function footFactor(){
+ if(length==='Good length')return 1
+ return backFoot===(length==='Bouncer')?1.2:.68
+}
 function delivery(){
  let next
  do next=.44+Math.random()*.39
  while(Math.abs(next-spot)<.095)
  spot=next
  duration=(slow?1260:840)+Math.random()*150
- windowSize=(high?.046:.067)*(1-.18*Math.random())
+ windowSize=footFactor()*(high?.046:.067)*(1-.18*Math.random())
  pace=spot/duration
  track.style.setProperty('--spot',spot*100+'%')
  track.style.setProperty('--radius',windowSize*spot*100+'%')
@@ -119,7 +137,7 @@ function begin(n){
  el('goal').textContent=target?'AI '+opponent+'/'+aiWickets+' · TARGET':'ROUND';el('target').textContent=target||n
  bag=[0,1,2,3,1,2].map((k,i)=>[k,i%3-1,i===4])
  for(let i=5;i>0;i--){let j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
- ready();select(false);choose(0)
+ ready();stance(false);select(false);choose(0)
 }
 function restart(){begin(1)}
 function popup(end){
@@ -129,7 +147,7 @@ function popup(end){
  tied=runs===opponent
  }
  el('title').textContent=end?(tied?'Scores level':runs>opponent?'You win!':'You lose'):'Super Over'
- el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+balls.length+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Beat the simulated AI score. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Read the red bounce marker. Aim left, straight or right (A/S/D) to match the line. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
+ el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+balls.length+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Beat the simulated AI score. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Read the red bounce marker. Aim left, straight or right (A/S/D) to match the line. Before starting each ball, choose Front foot (F) for full balls and yorkers or Back foot (B) for bouncers to widen the green zone. Either works for good length. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
  el('resume').hidden=end;el('reset').textContent=tied?'Next Super Over':end?'Play again':'Restart';modal.showModal()
 }
 el('help').onclick=()=>popup(false);el('reset').onclick=()=>begin(tied?round+1:1)
@@ -149,6 +167,7 @@ if(state==='ready'){state='flight';start=performance.now();delivery();el('pin').
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-550)/duration))}
 action.onclick=act;R.domElement.onclick=act
 onkeydown=e=>{
+if(!modal.open&&['KeyF','KeyB'].includes(e.code))stance(e.code==='KeyB')
 const keys={KeyA:-1,KeyS:0,KeyD:1,ArrowLeft:-1,ArrowUp:0,ArrowDown:0,ArrowRight:1}
 if(!modal.open&&e.code in keys){e.preventDefault();choose(keys[e.code]);return}
 if(e.code==='Space'&&!modal.open){e.preventDefault();if(!e.repeat)act()}}
@@ -168,5 +187,11 @@ ball.visible=true
 if(!last||last==='W')ball.position.set(landing,Math.max(.12,height-q*.5),-.45+q*5)
 else ball.position.set(landing+dir*q*(last*5+9),Math.max(.115,height+(high?13*q-7*q*q:Math.abs(Math.sin(q*12))*.42-q*.4)),-.5-q*(last*5+9)*Math.sqrt(1-dir*dir))
 if(q>1.35){if(target&&runs>=target||wickets===2||balls.length===6){state='end';popup(true)}else ready()}}
+const lean=backFoot?1:-1
+man.position.z+=((lean*.13)-man.position.z)*.22
+man.frontLeg.rotation.x+=((backFoot?.06:.39)-man.frontLeg.rotation.x)*.22
+man.backLeg.rotation.x+=((backFoot?-.39:-.06)-man.backLeg.rotation.x)*.22
+man.rotation.x+=(lean*.065-man.rotation.x)*.22
+man.position.y=-.027
 R.render(S,C)}
 restart();requestAnimationFrame(frame)
