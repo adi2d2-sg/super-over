@@ -13,7 +13,7 @@ for(let z of [0,-20]){
  for(let x of [-.13,0,.13])box(S,0xeee1bc,x,.39,z+(z?-.65:.65),.04,.78,.04)
  box(S,yellow,0,.79,z+(z?-.65:.65),.32,.04,.04)}
 function label(str,bg,fg,w,h,size=68){let a=document.createElement('canvas');a.width=512;a.height=128;let k=a.getContext('2d');k.fillStyle=bg;k.fillRect(0,0,512,128);k.fillStyle=fg;k.font='italic 1000 '+size+'px Arial';k.textAlign='center';k.fillText(str,256,64+size*.35);let tex=new T.CanvasTexture(a);tex.colorSpace=T.SRGBColorSpace;return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}))}
-let ads=[label('ONE OVER','#13274a','#fff',9,1.25),label('SIX!','#d5ff35','#122648',9,1.25,96)]
+let ads=[label('SUPER OVER','#13274a','#fff',9,1.25),label('SIX!','#d5ff35','#122648',9,1.25,96)]
 let crowd=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),22000),n=0
 for(let j=0;j<32;j++){
 let g=group(S,0,0,-10);g.rotation.y=(j+16)*Math.PI/16
@@ -63,12 +63,40 @@ function choose(d){
  directions.forEach((b,i)=>{b.className=i===d+1?'on':'';b.setAttribute('aria-pressed',i===d+1)})
 }
 directions.forEach((b,i)=>b.onclick=()=>choose(i-1))
+let round,opponent,target,tied,plan,line,length,bounce,height,slow,landing,bag
+const ring=new T.Mesh(new T.RingGeometry(.22,.33,48),new T.MeshBasicMaterial({color:0xff3d15,side:T.DoubleSide}))
+ring.rotation.x=-Math.PI/2;ring.scale.y=2;S.add(ring)
+const types=[['Yorker',1.4,.23],['Full',3.8,.48],['Good length',6,.81],['Bouncer',9,1.55]]
+function prepare(){
+ const [kind,side,change]=bag.pop()
+ line=side;slow=change
+ const [name,meters,h]=types[kind]
+ length=name;height=h
+ bounce=(20-meters)/19.55
+ landing=-line*.46
+ ring.position.set(landing,.04,-meters);ring.visible=true
+ plan=['Left','Middle','Right'][line+1]+' · '+name+(slow?' · Slower ball':'')
+}
+function flight(t){
+ let u=t/bounce,v=(t-bounce)/(1-bounce)
+ let y=t<bounce?2.1-1.985*u+.8*u*(1-u):.115+(height-.115)*v+.55*(1-bounce)*v*(1-v)
+ ball.position.set(t<bounce?1.06*(1-u)+landing*u:landing,Math.max(.115,y),-20+19.55*t)
+}
+let aiWickets
+function simulate(limit=Infinity){
+ let total=0,out=0
+ for(let i=0;i<6&&out<2&&total<limit;i++){
+ const r=[0,1,1,1,2,2,2,4,4,6,-1][Math.floor(Math.random()*11)]
+ if(r<0)out++;else total+=r
+ }
+ aiWickets=out;return total
+}
 function delivery(){
  let next
  do next=.44+Math.random()*.39
  while(Math.abs(next-spot)<.095)
  spot=next
- duration=810+Math.random()*415
+ duration=(slow?1260:840)+Math.random()*150
  windowSize=(high?.046:.067)*(1-.18*Math.random())
  pace=spot/duration
  track.style.setProperty('--spot',spot*100+'%')
@@ -80,20 +108,44 @@ function select(h){if(state!=='ready')return;high=h;el('ground').className=h?'':
 el('ground').onclick=()=>select(false);el('loft').onclick=()=>select(true)
 function board(){el('score').textContent=runs+'/'+wickets;el('left').textContent=6-balls.length;el('dots').innerHTML=Array.from({length:6},(_,i)=>'<i style="color:'+(balls[i]==='W'?'#ff8181':'#dbff48')+'">'+(balls[i]??'·')+'</i>').join('')}
 function ui(a,m,h){action.textContent=a;el('msg').textContent=m;el('hint').textContent=h;el('aim').hidden=state==='result';track.hidden=state!=='flight';document.querySelector('nav').hidden=state!=='ready';action.disabled=state==='result'}
-function ready(){state='ready';ball.visible=false;board();ui(balls.length?'NEXT BALL':'PLAY BALL','Chase '+(12-runs)+' run'+(runs===11?'':'s')+' in '+(6-balls.length)+(balls.length===5?' ball':' balls'),'Tap or press Space to start')}
-function restart(){modal.close();runs=wickets=0;balls=[];ready();select(false);choose(0)}
-function popup(end){paused=performance.now();el('title').textContent=end?(runs>=12?'You win!':runs===11?'Match tied':'Chase lost'):'How to bat';el('info').textContent=end?runs+' runs for '+wickets+' wickets in '+balls.length+' balls. Target 12.':'Score 12 in six balls. Choose Grounded for safer shots up to four runs, or Lofted for a chance at six. Aim with Left, Straight or Right (A/S/D or arrow keys). The green zone and delivery speed change every ball. Tap Swing or press Space when the marker reaches green. A miss or a mistimed loft can cost a wicket. A new batter comes in after each wicket.';el('resume').hidden=end;el('reset').textContent=end?'Play again':'Restart';modal.showModal()}
-el('help').onclick=()=>popup(false);el('reset').onclick=restart
-function resumeGame(){if(state==='end')return restart();start+=performance.now()-paused;modal.close()}
+function progress(){return target? (target-runs)+' needed from '+(6-balls.length)+' balls':'Bat first · Set a target'}
+function ready(){
+ state='ready';ball.visible=false;board();prepare()
+ ui(balls.length?'NEXT BALL':'PLAY BALL',plan,progress()+' · '+(2-wickets)+' wickets left')
+}
+function begin(n){
+ modal.close();round=n;tied=false;runs=wickets=0;balls=[]
+ opponent=n%2?simulate():null;target=opponent===null?null:opponent+1
+ el('goal').textContent=target?'AI '+opponent+'/'+aiWickets+' · TARGET':'ROUND';el('target').textContent=target||n
+ bag=[0,1,2,3,1,2].map((k,i)=>[k,i%3-1,i===4])
+ for(let i=5;i>0;i--){let j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
+ ready();select(false);choose(0)
+}
+function restart(){begin(1)}
+function popup(end){
+ paused=performance.now()
+ if(end){
+ if(!target)opponent=simulate(runs+1)
+ tied=runs===opponent
+ }
+ el('title').textContent=end?(tied?'Scores level':runs>opponent?'You win!':'You lose'):'Super Over'
+ el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+balls.length+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Beat the simulated AI score. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Read the red bounce marker. Aim left, straight or right (A/S/D) to match the line. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
+ el('resume').hidden=end;el('reset').textContent=tied?'Next Super Over':end?'Play again':'Restart';modal.showModal()
+}
+el('help').onclick=()=>popup(false);el('reset').onclick=()=>begin(tied?round+1:1)
+function resumeGame(){if(state==='end')return begin(tied?round+1:1);start+=performance.now()-paused;modal.close()}
 el('resume').onclick=resumeGame;modal.oncancel=e=>{e.preventDefault();resumeGame()}
 function resolve(t){let err=Math.abs(t-1),perfect=err<=windowSize
-last=perfect?(high?6:4):err<.125?2:err<.21?(high?'W':1):'W'
+ring.visible=false
+const wrong=aim!==line,poor=high&&length==='Yorker'||!high&&length==='Bouncer'
+const missed=err>.21
+last=missed?(line===0&&height<.8?'W':0):perfect?(wrong?1:poor?2:high?6:4):err<.125?(wrong||poor?1:2):high?'W':0
 if(last==='W')wickets++;else runs+=last
 balls.push(last);board();state='result';hit=performance.now();dir=-aim*.85;contact=t
-tone(last==='W'?125:540,.18);ui(last==='W'?'WICKET':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),perfect?'Perfect timing':t<1?'Early swing':t>1.29?'Missed it':'Late swing',runs>=12?'Target reached':(12-runs)+' needed from '+(6-balls.length))}
+tone(last==='W'?125:540,.18);ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),perfect?(wrong?'Played across the line':poor?(high?'Keep yorkers low':'Loft the bouncer'):'Perfect timing'):t<1?'Early swing':t>1.29?'Missed it':'Late swing',target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress())}
 function act(){if(modal.open)return
 if(!audio&&window.AudioContext)audio=new AudioContext()
-if(state==='ready'){state='flight';start=performance.now();delivery();el('pin').style.left='0';ui('SWING',high?'Lofted shot':'Grounded shot','Swing in the green zone • Tap or Space');tone(320)}
+if(state==='ready'){state='flight';start=performance.now();delivery();el('pin').style.left='0';ui('SWING',plan,'Swing in the green zone • Tap or Space');tone(320)}
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-550)/duration))}
 action.onclick=act;R.domElement.onclick=act
 onkeydown=e=>{
@@ -104,17 +156,17 @@ function frame(now){requestAnimationFrame(frame);if(modal.open)return
 let live=state==='flight',q=state==='result'?(now-hit)/1000:0,t=live?(now-start-550)/duration:-1
 bowler.position.z=live?-20+Math.min(0,t*10):-22
 bowler.arms[1].rotation.x=live?Math.max(0,3.14-Math.abs(t)*8):.2
-man.rotation.y=state==='result'?aim*.62*Math.min(1,q*5):aim*.14;bat.rotation.z=.62+Math.sin(now*.003)*.05;bat.rotation.x=.1
+man.rotation.y=state==='result'?aim*.62*Math.min(1,q*5):aim*.14;bat.rotation.z=.62+Math.sin(now*.003)*.05;bat.rotation.x=.1;bat.position.x=.44+(live?landing*Math.max(0,t):0)
 if(live){
 el('pin').style.left=Math.max(0,Math.min(99,t*duration*pace*100))+'%'
 ball.visible=t>=0
-ball.position.set(1.06*(1-t),t<.75?2.1-2*t-.88*t*t:.105+3*(t-.75)-2*(t-.75)**2,-20+19.55*t)
+flight(Math.max(0,t))
 if(t>=Math.min(1.31,1/spot))resolve(1.31)}
 if(state==='result'){
-bat.rotation.x=.1+Math.min(1,q*4)*(high?2.9:2.3);bat.rotation.z=.62-Math.min(1,q*5)*1.3
+bat.position.x=.44+landing*Math.min(1,q*10);bat.rotation.x=.1+Math.min(1,q*4)*(high?2.9:2.3);bat.rotation.z=.62-Math.min(1,q*5)*1.3
 ball.visible=true
-if(last==='W')ball.position.set(0,.48,.1+q*4)
-else ball.position.set(dir*q*(last*5+9),.7+(high?13*q-7*q*q:Math.abs(Math.sin(q*12))*.42-q*.4),-.5-q*(last*5+9)*Math.sqrt(1-dir*dir))
-if(q>1.35){if(runs>=12||balls.length===6){state='end';popup(true)}else ready()}}
+if(!last||last==='W')ball.position.set(landing,Math.max(.12,height-q*.5),-.45+q*5)
+else ball.position.set(landing+dir*q*(last*5+9),Math.max(.115,height+(high?13*q-7*q*q:Math.abs(Math.sin(q*12))*.42-q*.4)),-.5-q*(last*5+9)*Math.sqrt(1-dir*dir))
+if(q>1.35){if(target&&runs>=target||wickets===2||balls.length===6){state='end';popup(true)}else ready()}}
 R.render(S,C)}
 restart();requestAnimationFrame(frame)
