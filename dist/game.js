@@ -49,7 +49,7 @@ for(let a of [-1,1]){let u=group(p,a*.35,1.43,0);arms.push(u);box(u,c,0,-.1,0,.1
 p.arms=arms;return p}
 let man=player(-.55,0,blue,true),bowler=player(2.5,-21,yellow);bowler.rotation.y=Math.PI
 player(-7,7,yellow)
-const guards=[player(0,0,yellow),player(0,0,yellow)]
+player(0,0,yellow);player(0,0,yellow)
 for(let x of [-1,1])for(let [a,b] of [[4,4],[17,-3],[23,-9]])player(x*a,b,yellow).rotation.y=Math.PI
 player(.24,3.5,yellow)
 let bat=group(man,.44,1.04,-.34)
@@ -93,17 +93,9 @@ if(document.fullscreenEnabled){
 let aim=0,spot=.65,windowSize,pace
 const directions=Array.from(el('aim').children)
 const mapDialog=el('fieldMap')
-function drawField(){
- const gap=cover.indexOf('Gap')
- const ends=['12,102','80,149','148,102']
- const dots=fieldPlayers.map(p=>'<circle cx="'+(80-p.position.x*1.72)+'" cy="'+(63-p.position.z*1.72)+'" r="3.7" fill="#ffca38" stroke="#533a0d" stroke-width="1"/>').join('')
- const graphic='<svg viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="77" fill="#17724c" stroke="#bdedd6"/><circle cx="80" cy="80" r="46" fill="#258558" stroke="#abe6be" stroke-dasharray="3 3"/><rect x="75" y="60" width="10" height="41" fill="#dab680"/><path d="M80 63 L'+ends[gap]+'" stroke="#caff34" stroke-width="9" opacity=".75"/><path d="M80 63 L'+ends[aim+1]+'" stroke="white" stroke-dasharray="4 3" stroke-width="2"/>'+dots+'<circle cx="80" cy="63" r="4" fill="#328aff" stroke="white"/></svg>'
- el('mini').innerHTML=graphic
- el('largeMap').innerHTML=graphic
- el('mapRows').innerHTML=cover.map((zone,i)=>'<div class="'+(i===aim+1?'selected':'')+'">'+['Left','Straight','Right'][i]+'<span class="'+(i===gap?'gap':'')+'">'+zone+'</span></div>').join('')
-}
 let mapPause
 function toggleMap(){
+ stopGesture()
  if(mapDialog.open){
  const elapsed=performance.now()-mapPause
  if(state==='flight')start+=elapsed
@@ -116,11 +108,6 @@ function toggleMap(){
 el('mapBtn').onclick=el('returnGame').onclick=toggleMap
 mapDialog.oncancel=e=>{e.preventDefault();toggleMap()}
 mapDialog.onclick=e=>{if(e.target===mapDialog)toggleMap()}
-function choose(d){
- if(state!=='ready'&&state!=='flight')return
- aim=d;drawField()
- directions.forEach((b,i)=>{b.className=i===d+1?'on':'';b.setAttribute('aria-pressed',i===d+1)})
-}
 directions.forEach((b,i)=>b.onclick=()=>choose(i-1))
 let round,opponent,target,tied,plan,line,length,bounce,height,slow,landing,bag
 const ring=new T.Mesh(new T.RingGeometry(.22,.33,48),new T.MeshBasicMaterial({color:0xff3d15,side:T.DoubleSide}))
@@ -143,24 +130,145 @@ function fitPitch(){
  m[0]*=scale;m[5]*=scale;m[9]=scale-1+2*offset/innerHeight
  C.projectionMatrixInverse.copy(C.projectionMatrix).invert()
 }
-let cover=[],caught=false,contactMade=false
+let fieldRotation=0,cachedGaps={}
+let caught=false,contactMade=false,shot,field=[],angle=0,expert=false,swipe=true,power=1,gesture
+const PI=Math.PI
+function boundary(a){
+ const y=10*Math.cos(a)
+ return y+Math.sqrt(43*43-100+y*y)
+}
 function placeField(){
- const gap=Math.floor(Math.random()*3),inner=(gap+1+Math.floor(Math.random()*2))%3
- cover=[0,1,2].map(i=>i===gap?'Gap':i===inner?'Infield':'Deep')
- cover.forEach((zone,i)=>{
- directions[i].innerHTML=['Left','Straight','Right'][i]+'<span class="'+(zone==='Gap'?'open':'')+'">'+zone+'</span>'
- if(zone==='Gap')return
- const close=zone==='Infield',guard=guards[close?0:1],distance=close?11:31
- const dx=i===1?.15:(1-i)*.85
- guard.position.set(dx*distance,0,-Math.sqrt(1-dx*dx)*distance)
- guard.rotation.y=Math.atan2(-guard.position.x,-guard.position.z)
+ // Map axes point right and down, with the striker at the origin.
+ const need=target-runs,defend=target&&balls.length>=4&&need<=2
+ const spread=target&&balls.length>=4&&need>=5
+ const positions=[[-1.25,20]]
+ cachedGaps={}
+ if(!balls.length)fieldRotation=(Math.random()-.5)*.32
+ const rotation=fieldRotation
+ for(let j=0;j<9;j++){
+  const a=(j+.5)*2*PI/9+rotation
+  const deep=(j%2===0&&j!==4)||spread&&j===3
+  const d=deep?boundary(a)*(defend?.58:.86):Math.min(boundary(a)*.64,defend?12:18)
+  positions.push([d*Math.sin(a),d*Math.cos(a)])
+ }
+ positions.push([0,-4])
+ // Shade a nearby fielder toward the previous boundary.
+ if(shot&&last>=4){
+  const options=positions.slice(1,10).sort((a,b)=>Math.hypot(a[0]-shot.x,a[1]-shot.y)-Math.hypot(b[0]-shot.x,b[1]-shot.y))
+  options[0][0]=shot.x*.81;options[0][1]=shot.y*.81
+ }
+ field=positions.map(([x,y],i)=>{
+  const obj=fieldPlayers[i]
+  obj.position.set(-x,0,-y);obj.rotation.y=Math.atan2(x,y)
+  return {x,y,obj}
  })
 }
-function scoreShot(zone,loft,quality){
- // Rows run from a weak connection to a clean strike.
- const ground={Gap:[1,2,4],Infield:[0,0,1],Deep:[1,1,2]}
- const aerial={Gap:[1,3,6],Infield:['W',2,6],Deep:[1,'W',6]}
- return (loft?aerial:ground)[zone][quality]
+function reachAt(time){return 1.05+Math.max(0,time-.21)*5.5}
+function elevation(d,carry,loft){
+ const u=d/carry
+ return loft&&u<1?.15+4*u*(1-u)*carry*.17:.15
+}
+// One trajectory solver for both the assisted map and live shots.
+function trace(a,loft,strength){
+ const dx=Math.sin(a),dy=Math.cos(a),rope=boundary(a)
+ const carry=loft?62*strength*strength:0
+ const speed=(loft?26:34)*strength
+ const range=carry+speed*speed/(2*7.8)*(loft?.22:1)
+ let end={x:dx*rope,y:dy*rope,d:rope,carry,runs:carry>rope?6:4}
+ for(let d=.5;d<=rope;d+=.5){
+  const x=dx*d,y=dy*d
+  const h=elevation(d,carry,loft)
+  if(h>2.3)continue
+  const roll=Math.max(0,d-carry),v=loft?speed*.47:speed
+  const time=Math.min(d,carry)/speed+(v-Math.sqrt(Math.max(0,v*v-15.6*roll)))/7.8
+  const reach=reachAt(time)
+  let nearest=null,dist=Infinity
+  for(const f of field){
+   const r=(x-f.x)**2+(y-f.y)**2
+   if(r<dist){dist=r;nearest=f}
+  }
+  if(dist<=reach*reach||d>=range){
+   const collected=time+Math.max(0,Math.sqrt(dist)-reach)/5.5
+   const runs=d<carry?'W':Math.min(3,Math.floor((collected+d/25)/1.45))
+   return {x,y,d,carry,runs,nearest}
+  }
+ }
+ return end
+}
+function pathPoint(a,d=boundary(a)){
+ return [100+2.2*d*Math.sin(a),78+2.2*d*Math.cos(a)]
+}
+function drawField(){
+ if(!field.length)return
+ const point=(x,y,r,fill,stroke='none')=>'<circle cx="'+(100+x*2.2)+'" cy="'+(78+y*2.2)+'" r="'+r+'" fill="'+fill+'" stroke="'+stroke+'"/>'
+ let gaps='',zones=''
+ if(!expert){
+  const step=PI/90
+  if(cachedGaps[high]!==undefined)gaps=cachedGaps[high]
+  else for(let i=0;i<180;i++){
+   const a=i*step
+   if(trace(a,high,high?Math.sqrt(.83*boundary(a)/62):.95).runs===4)gaps+='M100 78L'+pathPoint(a-step/2)+'L'+pathPoint(a+step/2)+'Z'
+  }
+  cachedGaps[high]=gaps
+  zones=field.map(f=>point(f.x,f.y,2.2*reachAt(Math.hypot(f.x,f.y)/(high?22:31)),'#ffc44345','#ffcd5888')).join('')
+ }
+ const dots=field.map(f=>point(f.x,f.y,2.85,'#ffbf19','#4f3305')).join('')
+ const graphic='<svg viewBox="0 0 200 200" aria-hidden="true"><circle cx="100" cy="100" r="95" fill="#12673e" stroke="#fff"/><circle cx="100" cy="100" r="54" stroke="#d2faca" stroke-dasharray="3 3" fill="#23814c"/><rect x="96" y="76" width="8" height="48" fill="#d7b581"/><path d="'+gaps+'" fill="#c4ff357a" stroke="none"/>'+zones+'<path d="M100 78L'+pathPoint(angle)+'" stroke="white" stroke-dasharray="3 2"/>'+dots+point(0,0,3.4,'#268aff','white')+'</svg>'
+ el('mini').innerHTML=graphic;el('largeMap').innerHTML=graphic
+ el('expert').textContent=expert?'Expert • On':'Expert • Off'
+ el('legend').textContent=expert?'Yellow dots show fielders.':'Lime shows gaps. Amber shows estimated reach.'
+ el('flat').className=high?'':'on';el('air').className=high?'on':''
+ el('flat').disabled=el('air').disabled=state!=='ready'
+}
+function pointAim(a){
+ angle=a;aim=Math.sin(a)
+ directions.forEach((b,i)=>{b.className=Math.cos(a-(i-1)*1.02)>.999?'on':''})
+ drawField()
+}
+function choose(d){if(state==='ready'||state==='flight')pointAim(d*1.02)}
+el('flat').onclick=()=>select(false);el('air').onclick=()=>select(true)
+el('expert').onclick=()=>{expert=!expert;drawField()}
+const diagram=el('largeMap')
+function mapAim(e){
+ if(state==='result')return
+ const r=diagram.getBoundingClientRect()
+ pointAim(Math.atan2(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height*.39))
+}
+diagram.onpointerdown=e=>{diagram.setPointerCapture(e.pointerId);mapAim(e)}
+diagram.onpointermove=e=>{if(diagram.hasPointerCapture(e.pointerId))mapAim(e)}
+function inputMode(){
+ el('mode').textContent=swipe?'Swipe mode':'Classic mode'
+ el('aim').hidden=swipe||state==='result'
+ el('mode').hidden=state!=='ready';el('mode').title=swipe?'Switch to Classic':'Switch to Swipe'
+}
+el('mode').onclick=()=>{swipe=!swipe;inputMode();fitPitch()}
+const trail=el('trail')
+function stopGesture(){gesture=null;trail.hidden=true}
+for(const surface of [R.domElement,action]){
+ surface.onpointerdown=e=>{
+  if(!swipe||state!=='flight'||gesture||!e.isPrimary)return
+  surface.setPointerCapture(e.pointerId)
+  gesture={x:e.clientX,y:e.clientY,time:performance.now(),id:e.pointerId}
+ }
+ surface.onpointermove=e=>{
+  if(!gesture||gesture.id!==e.pointerId)return
+  const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y
+  trail.hidden=false
+  Object.assign(trail.style,{left:gesture.x+'px',top:gesture.y+'px',width:Math.hypot(dx,dy)+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'})
+ }
+ surface.onpointercancel=stopGesture
+ surface.onpointerup=e=>{
+  if(!gesture||gesture.id!==e.pointerId)return
+  const {x,y,time}=gesture;stopGesture()
+  const dx=e.clientX-x,dy=e.clientY-y,d=Math.hypot(dx,dy)
+  if(d<14||state!=='flight')return
+  const now=performance.now()
+  angle=Math.atan2(dx,dy);aim=Math.sin(angle)
+  power=Math.min(1.06,.68+.55*d/Math.max(30,now-time))
+  resolve((now-start-550)/duration)
+  drawField()
+ }
+ surface.onclick=()=>{if(state==='ready'||!swipe)act()}
 }
 function prepare(){
  placeField();drawField()
@@ -209,29 +317,29 @@ function delivery(){
  do next=.44+Math.random()*.39
  while(Math.abs(next-spot)<.095)
  spot=next
- duration=(slow?1260:840)+Math.random()*150
- windowSize=[1.12,1,.84,.72,.6][Math.abs(lane-crease)]*footFactor()*(high?.046:.067)*(1-.18*Math.random())
+ power=1;duration=(swipe?125:0)+(slow?1260:840)+Math.random()*150
+ windowSize=(swipe?1.35:1)*[1.12,1,.84,.72,.6][Math.abs(lane-crease)]*footFactor()*(high?.046:.067)*(1-.18*Math.random())
  pace=spot/duration
  track.style.setProperty('--spot',spot*100+'%')
  track.style.setProperty('--radius',windowSize*spot*100+'%')
 }
 function tone(f,t=.1){if(!audio||muted)return;let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.connect(g);g.connect(audio.destination);g.gain.setValueAtTime(.12,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+t);o.start();o.stop(audio.currentTime+t)}
 el('sound').onclick=()=>{muted=!muted;el('wave').style.display=muted?'none':''}
-function select(h){if(state!=='ready')return;high=h;el('ground').className=h?'':'on';el('loft').className=h?'on':''}
+function select(h){if(state!=='ready')return;high=h;drawField();el('ground').className=h?'':'on';el('loft').className=h?'on':''}
 el('ground').onclick=()=>select(false);el('loft').onclick=()=>select(true)
 function board(){el('score').textContent=runs+'/'+wickets;el('left').textContent=6-balls.length;el('dots').innerHTML=Array.from({length:6},(_,i)=>'<i style="color:'+(balls[i]==='W'?'#ff8181':'#dbff48')+'">'+(balls[i]??'·')+'</i>').join('')}
 function ui(a,m,h){
 document.body.className=state==='ready'?'waiting':'playing'
 el('move').hidden=state!=='ready'
 guides.forEach(g=>g.visible=state==='ready')
-action.textContent=a;el('msg').textContent=m;el('hint').textContent=h;el('aim').hidden=state==='result';track.hidden=state!=='flight';document.querySelector('nav').hidden=state!=='ready';action.disabled=state==='result'}
+action.textContent=a;el('msg').textContent=m;el('hint').textContent=h;inputMode();track.hidden=state!=='flight';document.querySelector('nav').hidden=state!=='ready';action.disabled=state==='result'}
 function progress(){return target? (target-runs)+' needed from '+(6-balls.length)+' balls':'Bat first · Set a target'}
 function ready(){
  state='ready';ball.visible=false;board();prepare()
  ui(balls.length?'NEXT BALL':'PLAY BALL',plan,progress()+' · '+(2-wickets)+' wickets left');fitPitch()
 }
 function begin(n){
- modal.close();round=n;tied=false;runs=wickets=0;balls=[]
+ modal.close();round=n;shot=null;last=null;tied=false;runs=wickets=0;balls=[]
  opponent=n%2?simulate():null;target=opponent===null?null:opponent+1
  el('goal').textContent=target?'AI '+opponent+'/'+aiWickets+' · TARGET':'ROUND';el('target').textContent=target||n
  bag=[0,1,2,3,1,2].map((k,i)=>[k,i%3-1,i===4])
@@ -240,13 +348,14 @@ function begin(n){
 }
 function restart(){begin(1)}
 function popup(end){
+ stopGesture()
  paused=performance.now()
  if(end){
  if(!target)opponent=simulate(runs+1)
  tied=runs===opponent
  }
  el('title').textContent=end?(tied?'Scores level':runs>opponent?'You win!':'You lose'):'Super Over'
- el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+balls.length+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Beat the simulated AI score. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Move along the crease with Q/E or tap a dot before Play Ball. Match the green marker to the red bounce line for full reach. Three or more steps away risks a miss. Use A/S/D to aim. Drive through a Gap, loft over the Infield, or risk a catch against Deep cover. Perfect lofts can clear the rope. Before starting each ball, choose Front foot (F) for full balls and yorkers or Back foot (B) for bouncers to widen the green zone. Either works for good length. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
+ el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+balls.length+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Beat the simulated AI score. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Move along the crease with Q/E or tap a dot before Play Ball. Match the green marker to the red bounce line for full reach. Three or more steps away risks a miss. Open Field (M) and drag to set aim. Tap the mode button to switch. In Swipe mode drag on the pitch or Swipe pad in the shot direction and release in green. Faster swipes add power. Classic uses A/S/D or the map for aim, then tap Swing. Space uses your current aim. Before starting each ball, choose Front foot (F) for full balls and yorkers or Back foot (B) for bouncers to widen the green zone. Either works for good length. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
  el('resume').hidden=end;el('reset').textContent=tied?'Next Super Over':end?'Play again':'Restart';modal.showModal()
 }
 el('help').onclick=()=>popup(false);el('reset').onclick=()=>begin(tied?round+1:1)
@@ -256,19 +365,21 @@ function resolve(t){let err=Math.abs(t-1),perfect=err<=windowSize
 ring.visible=false
 const poor=high&&length==='Yorker'||!high&&length==='Bouncer'
 const gap=Math.abs(lane-crease),missed=err>.21||gap>=3
-const zone=cover[aim+1]
-const quality=Math.max(0,(perfect?2:err<.125?1:0)-(poor?1:0)-(gap===2?1:0))
-last=missed?(line===0&&height<.8?'W':0):scoreShot(zone,high,quality)
+stopGesture()
+const quality=perfect?1:err<.125?.81:.56
+const strength=quality*power*(poor?.74:1)*(gap===2?.69:1)
+shot=missed?null:trace(angle,high,strength)
+last=missed?(line===0&&height<.8?'W':0):shot.runs
 contactMade=!missed;caught=contactMade&&last==='W'
-const feedback=missed?(gap>=3?'Out of reach':'Missed it'):caught?'Caught · '+zone:last===6?'Cleared the rope':last===4?'Through the gap':zone==='Gap'?(poor?'Wrong shot for length':gap===2?'Stretched for it':t<1?'Early swing':'Late swing'):zone==='Deep'?'Stopped in the deep':high?'Over the infield':'Stopped in the ring'
+const feedback=missed?(gap>=3?'Out of reach':'Missed it'):caught?'Caught in the field':last===6?'Cleared the rope':last===4?'Through the gap':poor?'Wrong shot for length':gap===2?'Stretched for it':shot.d>25?'Stopped in the deep':'Fielded inside the ring'
 if(last==='W')wickets++;else runs+=last
 balls.push(last);board();state='result';hit=performance.now();dir=-aim*.85;contact=t
 tone(last==='W'?125:540,.18);ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),feedback,target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress())}
 function act(){if(modal.open||mapDialog.open)return
 if(!audio&&window.AudioContext)audio=new AudioContext()
-if(state==='ready'){state='flight';start=performance.now();delivery();el('pin').style.left='0';ui('SWING',plan,'Swing in the green zone • Tap or Space');tone(320)}
+if(state==='ready'){state='flight';start=performance.now();delivery();el('pin').style.left='0';ui(swipe?'SWIPE':'SWING',plan,swipe?'Swipe and release in green':'Tap or press Space in green');tone(320)}
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-550)/duration))}
-action.onclick=act;R.domElement.onclick=act
+
 onkeydown=e=>{
 if(e.code==='KeyM'&&!e.repeat){toggleMap();return}
 if(mapDialog.open)return
@@ -296,13 +407,12 @@ bat.position.x= .44+reach;bat.rotation.x=.1+Math.min(1,q*4)*(high?2.9:2.3);bat.r
 ball.visible=true
 if(!contactMade)ball.position.set(landing,Math.max(.12,height-q*.5),-.45+q*5)
 else {
- const u=Math.min(1,q/1.15),field=cover[aim+1]
- const intercepted=field!=='Gap'&&last!==6&&!(field==='Infield'&&high&&!caught)
- const guard=guards[field==='Infield'?0:1]
- const distance=last>=4?62:last*9+6
- const x=intercepted?guard.position.x:dir*distance,z=intercepted?guard.position.z:-distance*Math.sqrt(1-dir*dir)
- const arc=high?(caught?4:last===6?12:5):.18
- ball.position.set(landing+(x-landing)*u,height*(1-u)+(caught?1.3:.13)*u+4*arc*u*(1-u),-.45+(z+.45)*u)
+ const u=Math.min(1,q/1.15)
+ ball.position.set(landing*(1-u)-shot.x*u,Math.max(height*(1-u*9),elevation(shot.d*u,shot.carry,high)),-.45*(1-u)-shot.y*u)
+ if(shot.nearest){
+  const f=shot.nearest
+  f.obj.position.set(-f.x+(f.x-shot.x)*u,0,-f.y+(f.y-shot.y)*u)
+ }
 }
 if(q>1.35){if(target&&runs>=target||wickets===2||balls.length===6){state='end';popup(true)}else ready()}}
 const lean=backFoot?1:-1
