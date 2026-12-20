@@ -179,9 +179,78 @@ function gripPose(reach){
  gripBat()
 }
 let ball=box(S,0xe01330,0,0,0,.105,.105,.105,orb);ball.visible=false
-function resize(){R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.6));C.aspect=innerWidth/innerHeight;C.fov=C.aspect<.72?17:14;C.position.set(0,3.65,-40);C.lookAt(0,C.aspect<1?-.24:innerHeight<500?.22:-.14,0);C.updateProjectionMatrix();if(document.body.className==='waiting'||document.body.className==='playing')fitPitch()}
-onresize=resize;resize()
 const el=id=>document.getElementById(id),action=el('action'),modal=el('modal'),track=el('track')
+let broadcast=true,introStart=null,slowCut=false
+try{broadcast=localStorage.getItem('superOverView')!=='arcade'}catch{}
+const tvCam=new T.PerspectiveCamera(50,1,.1,210)
+function viewMode(){
+ document.body.setAttribute('data-view',broadcast?'tv':'arcade')
+ el('tv').textContent=broadcast?'Broadcast':'Arcade'
+ el('tv').setAttribute('aria-pressed',broadcast)
+ el('tv').title=broadcast?'Switch to Arcade':'Switch to Broadcast'
+ resize()
+}
+function opening(){
+ if(!broadcast||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return
+ introStart=performance.now()
+ document.body.className='opening'
+ el('intro').hidden=false
+ el('headline').textContent=target?'Chase '+target+' runs':'Set the target'
+ el('subline').textContent=(target?'AI '+opponent+'/'+aiWickets+'   •   ':'')+'6 balls   •   2 wickets'
+ ring.visible=false
+ guides.forEach(g=>g.visible=false)
+ pacePose(-approachMs/1000,false)
+ for(const f of fieldPlayers)faceStriker(f)
+}
+function exitOpening(){
+ introStart=null;el('intro').hidden=true;document.body.className='waiting'
+ ring.visible=true;guides.forEach(g=>g.visible=true)
+ fitPitch()
+}
+function flyover(now){
+ const t=Math.max(0,(now-introStart)/1000)
+ if(t>=4){exitOpening();return}
+ tvCam.aspect=innerWidth/innerHeight
+ tvCam.fov=tvCam.aspect<1?64:48
+ if(t<2.6){
+  const a=.98-t*.32,r=39-t*3
+  tvCam.position.set(Math.sin(a)*r,31-t*6,-10-Math.cos(a)*r)
+  tvCam.lookAt(0,0,-10)
+ }else{
+  tvCam.position.set(4.6-(t-2.6)*.84,1.58,-22.7)
+  tvCam.lookAt(bowler.position.x,1.32,bowler.position.z)
+  el('headline').textContent='Left-arm pace'
+  el('subline').textContent='Opening delivery   •   Over '+round
+ }
+ tvCam.updateProjectionMatrix();R.render(S,tvCam)
+}
+el('intro').onclick=exitOpening
+el('tv').onclick=()=>{
+ if(state!=='ready'||introStart!==null)return
+ broadcast=!broadcast
+ try{localStorage.setItem('superOverView',broadcast?'tv':'arcade')}catch{}
+ viewMode()
+ if(broadcast&&!balls.length)opening()
+}
+function highlightCamera(t){
+ const cam=replayCam,b=ball.position
+ const dx=-Math.sin(angle),dz=-Math.cos(angle)
+ if(last==='W'&&!caught){
+  cam.position.set(-1.55,1.03,2.1);cam.lookAt(0,.55,.6)
+ }else if(caught){
+  const p=shot.nearest.obj.position
+  cam.position.set(p.x-2.8*dx-1.45*dz,1.25,p.z-2.8*dz+1.45*dx)
+  cam.lookAt(p.x,1.36,p.z)
+ }else{
+  const dist=last===6?7:4
+  cam.position.set(b.x-dz*dist-dx*2,Math.max(.65,b.y+1.1-t),b.z+dx*dist-dz*2)
+  cam.lookAt(b.x,b.y+.28,b.z)
+ }
+ cam.updateProjectionMatrix()
+}
+
+function resize(){R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.6));C.aspect=innerWidth/innerHeight;C.fov=C.aspect<.72?17:14;C.position.set(0,broadcast?5.4:3.65,-40);C.lookAt(0,C.aspect<1?-.24:innerHeight<500?.22:-.14,0);C.updateProjectionMatrix();if(document.body.className==='waiting'||document.body.className==='playing')fitPitch()}
+onresize=resize;viewMode()
 let runs,wickets,balls,state,start,duration,high=false,audio,muted=false,paused,hit,last,dir,contact
 let crease=0,lane=0
 const steps=Array.from(el('steps').children)
@@ -238,7 +307,7 @@ ring.rotation.x=-Math.PI/2;ring.scale.y=2;S.add(ring)
 const types=[['Yorker',1.4,.23],['Full',3.8,.48],['Good length',6,.81],['Bouncer',9,1.55]]
 // Keep the entire bounce range inside the measured play area, including safe areas.
 function fitPitch(){
- const top=document.querySelector('section').getBoundingClientRect().bottom+10
+ const top=(broadcast?el('tv'):document.querySelector('section')).getBoundingClientRect().bottom+10
  const bottom=Math.min(...[el('track'),el('move'),el('aim'),document.querySelector('nav'),el('msg'),action].filter(o=>{
  const b=o.getBoundingClientRect()
  return !o.hidden&&b.width&&b.left<innerWidth*.61&&b.right>innerWidth*.39
@@ -525,6 +594,7 @@ function select(h){if(state!=='ready')return;high=h;drawField();el('ground').cla
 el('ground').onclick=()=>select(false);el('loft').onclick=()=>select(true)
 function board(){el('score').textContent=runs+'/'+wickets;el('left').textContent=6-balls.length;el('dots').innerHTML=Array.from({length:6},(_,i)=>'<i style="color:'+(balls[i]==='W'?'#ff8181':'#dbff48')+'">'+(balls[i]??'·')+'</i>').join('')}
 function ui(a,m,h){
+el('tv').disabled=state!=='ready'
 document.body.className=state==='ready'?'waiting':'playing'
 el('move').hidden=state!=='ready'
 guides.forEach(g=>g.visible=state==='ready')
@@ -540,7 +610,7 @@ function begin(n){
  el('goal').textContent=target?'AI '+opponent+'/'+aiWickets+' · TARGET':'ROUND';el('target').textContent=target||n
  bag=[0,1,2,3,1,2].map((k,i)=>[k,i%3-1,i===4])
  for(let i=5;i>0;i--){let j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
- ready();shift(0);stance(false);select(false);choose(0)
+ ready();shift(0);stance(false);select(false);choose(0);opening()
 }
 function restart(){begin(1)}
 function popup(end){
@@ -551,7 +621,7 @@ function popup(end){
  tied=runs===opponent
  }
  el('title').textContent=end?(tied?'Scores level':runs>opponent?'You win!':'You lose'):'Super Over'
- el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+balls.length+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Beat the simulated AI score. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Move along the crease with Q/E or tap a dot before Play Ball. Match the green marker to the red bounce line for full reach. Three or more steps away risks a miss. Open Field (M) and drag to set aim. Tap the mode button to switch. In Swipe mode drag on the pitch or Swipe pad in the shot direction and release in green. Faster swipes add power. Classic uses A/S/D or the map for aim, then tap Swing. Space uses your current aim. Before starting each ball, choose Front foot (F) for full balls and yorkers or Back foot (B) for bouncers to widen the green zone. Either works for good length. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
+ el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+balls.length+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Tap Broadcast or Arcade between balls to switch views (V). Beat the simulated AI score. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Move along the crease with Q/E or tap a dot before Play Ball. Match the green marker to the red bounce line for full reach. Three or more steps away risks a miss. Open Field (M) and drag to set aim. Tap the mode button to switch. In Swipe mode drag on the pitch or Swipe pad in the shot direction and release in green. Faster swipes add power. Classic uses A/S/D or the map for aim, then tap Swing. Space uses your current aim. Before starting each ball, choose Front foot (F) for full balls and yorkers or Back foot (B) for bouncers to widen the green zone. Either works for good length. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
  el('resume').hidden=end;el('reset').textContent=tied?'Next Super Over':end?'Play again':'Restart';modal.showModal()
 }
 el('help').onclick=()=>popup(false);el('reset').onclick=()=>begin(tied?round+1:1)
@@ -617,6 +687,8 @@ function announce(){
  }
 }
 function beginReplay(){
+ slowCut=false
+ el('replayFlag').hidden=true
  replayLength=last===6?2.55:last===4?2.1:caught?2.05:last==='W'?1.5:last===0?1.3:1.85+last*.42
  announced=false;recent=[];banner.hidden=true
  banner.textContent=caught?'CAUGHT!':last==='W'?'BOWLED!':last===6?'SIX!':last===4?'FOUR!':last===0?'DOT BALL':last+(last===1?' RUN':' RUNS')
@@ -629,7 +701,7 @@ function beginReplay(){
 }
 function finishReplay(){
  if(state!=='result')return
- skip.hidden=true;banner.hidden=true
+ el('replayFlag').hidden=true;skip.hidden=true;banner.hidden=true
  for(const [o,p,r,v] of actors){o.position.copy(p);o.rotation.copy(r);o.visible=v}
  for(const src of sounds)src.stop()
  sounds=[];actors=[];recent=[]
@@ -751,6 +823,8 @@ if(state==='ready'){state='flight';start=performance.now();delivery();prepareRel
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-approachMs)/duration))}
 
 onkeydown=e=>{
+if(introStart!==null){if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();exitOpening()}return}
+if(e.code==='KeyV'&&!e.repeat&&!modal.open&&!mapDialog.open){el('tv').onclick();return}
 if(state==='result'){e.preventDefault();if(!e.repeat&&['Space','Enter','Escape'].includes(e.code))finishReplay();return}
 if(e.code==='KeyM'&&!e.repeat){toggleMap();return}
 if(mapDialog.open)return
@@ -760,7 +834,7 @@ if(!modal.open&&['KeyF','KeyB'].includes(e.code))stance(e.code==='KeyB')
 const keys={KeyA:-1,KeyS:0,KeyD:1,ArrowLeft:-1,ArrowUp:0,ArrowDown:0,ArrowRight:1}
 if(!modal.open&&e.code in keys){e.preventDefault();choose(keys[e.code]);return}
 if(e.code==='Space'&&!modal.open){e.preventDefault();if(!e.repeat)act()}}
-function frame(now){requestAnimationFrame(frame);if(modal.open||mapDialog.open)return
+function frame(now){requestAnimationFrame(frame);if(introStart!==null){flyover(now);return}if(modal.open||mapDialog.open)return
 let live=state==='flight',q=state==='result'?(now-hit)/1000:0,t=live?(now-start-approachMs)/duration:-1
 man.position.x+=(-.55-crease*.23-man.position.x)*.26
 if(state!=='result'){
@@ -777,8 +851,18 @@ track.className=Math.abs(t-1)<=windowSize?"active":""
 if(t>=(swipe?1.32:Math.min(1.31,1/spot)))resolve(1.32,true)}
 if(state==='result'){
 bat.rotation.x=.1+Math.min(1,q*4)*(high?2.9:2.3);bat.rotation.z=.62-Math.min(1,q*5)*1.3;gripPose(reach)
-if(q>=replayLength){finishReplay();return}
-playReplay(Math.max(0,q))
+const highlight=broadcast&&(last===4||last===6||last==='W')&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+if(q>=replayLength+(highlight?1.65:0)){finishReplay();return}
+if(q>=replayLength){
+ if(!slowCut){
+  slowCut=true;recent=[];banner.hidden=true;announced=true;el('replayFlag').hidden=false
+  for(const [o,p,r,v] of actors){o.position.copy(p);o.rotation.copy(r);o.visible=v}
+ }
+ const phase=(q-replayLength)/1.65
+ const from=last==='W'&&!caught?.1:.49
+ playReplay((from+phase*.34)*replayLength)
+ highlightCamera(phase)
+}else playReplay(Math.max(0,q))
 effects(now)
 R.render(S,replayCam)
 return}
