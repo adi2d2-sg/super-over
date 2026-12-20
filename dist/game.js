@@ -1821,7 +1821,7 @@ function release(now,drift=0,curve=0,pace,strokeTime=now){
   gesture=null
   const due=isNoBall(t)?1:goal
   pendingRelease={t,drift,curve,pace,due}
-  $('tip').textContent=isNoBall(t)?'No-ball · Missed timing window':'Early · Off target'
+  $('tip').textContent=isNoBall(t)?'No-ball · Missed timing window':'Early swipe registered · Off target'
   return
  }
  deliver(now,t,drift,curve,pace)
@@ -1852,7 +1852,7 @@ function finish(){
   }
   log.push(o);stats()
   if(!drill&&defence&&opponent>=defence)return endBowling()
-  review(o.extra||(o.hit?'Bowled!':'Missed stumps'))
+  review(o.extra||(o.hit?'Bowled!':'Outside the stumps'))
   if(o.hit)sample('stumps')
   return
  }
@@ -1885,7 +1885,9 @@ function settle(o,outcome){
 function review(title){
  phase='review';state='bowl';document.body.className='bowling';el('defend').hidden=false
  $('read').hidden=false;$('aim').textContent=title
- $('details').textContent=shot.speed+' km/h · '+lengthName(shot.depth)+' · '+(shot.timed?'On time':shot.err<0?'Early':'Late')+' · '+shot.offset.toFixed(2)+' m off target'
+ const timing=shot.timed?'On time':shot.err<0?'Early':'Late'
+ const feedback=isSwipe()?(shot.extra==='No-ball'?'No swipe before red':timing+' swipe registered'):timing
+ $('details').textContent=feedback+' · '+shot.speed+' km/h · '+lengthName(shot.depth)+' · '+shot.offset.toFixed(2)+' m off target'
  $('tip').textContent=(shot.extra?(drill?'Try again':shot.extra==='No-ball'?'+1 · Free hit next':'+1 · Re-bowl'):'Lime = aim · Coral = bounce')+' · '+variation.value
  go.hidden=false;go.textContent='NEXT';marks[0].visible=true;stats()
 }
@@ -1902,6 +1904,7 @@ function after(){
 variation.onchange=target
 for(const item of [side,mode])item.onchange=prepare
 function startSwipe(e,now){
+ if(gesture?.stroke)return
  e.preventDefault?.()
  try{R.domElement.setPointerCapture(e.pointerId)}catch{}
  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,at:now,path:[]}
@@ -1926,12 +1929,16 @@ window.onpointerdown=e=>{
 window.onpointermove=e=>{
  if(hub.open)return
  if(aimID===e.pointerId)aim(e)
- if(gesture?.id===e.pointerId&&gesture.path)trackBowlingSwipe(gesture,e)
+ if(gesture?.id===e.pointerId&&gesture.path){
+  // A quick flick can rise and return between two rendered frames.
+  for(const point of e.getCoalescedEvents?.()??[])trackBowlingSwipe(gesture,point)
+  trackBowlingSwipe(gesture,e)
+ }
 }
 function trackBowlingSwipe(g,e){
  const now=Math.max(startTime,eventTime(e)),t=(now-startTime)/1950
  const dy=g.y-e.clientY,dx=e.clientX-g.x
- if(t>=swipeCutoff||!Number.isFinite(dy+dx)||dy<8)return
+ if(t>=swipeCutoff||!Number.isFinite(dy+dx)||dy<5)return
  if(!g.path.length)g.at=now
  g.path.push([e.clientX,e.clientY])
  // Remember the strongest upward motion even if the finger doubles back.
@@ -1955,7 +1962,7 @@ window.onpointerup=e=>{
 }
 function finishSwipe(g,lift){
  gesture=null
- if(!g.stroke){$('prompt').textContent='Swipe up';$('tip').textContent='Swipe upwards to release';return}
+ if(!g.stroke){$('prompt').textContent='Swipe up';$('tip').textContent='Swipe up anywhere before red';return}
  const {dy,dx,now,count}=g.stroke
  const timing=g.green??(inGreen((lift-startTime)/1950)?lift:now)
  g.path.length=count

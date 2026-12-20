@@ -79,6 +79,24 @@ for(const first of [false,true]){
 launchMode('bowl');bowlOver();ok(hub.open)
 launchMode('practice');click(1);click(0);click(0);frame(clock)
 el('bMode').selectedIndex=2
+for(const kind of ['quick','coalesced','second touch']){
+ window.onpointerdown(press())
+ window.onpointerup(press())
+ window.onpointerdown({...press(),target:{closest:()=>null}})
+ clock+=100
+ if(kind==='coalesced')window.onpointermove({...press(),getCoalescedEvents:()=>[press(230)]})
+ if(kind==='second touch'){
+  window.onpointermove(press(270))
+  window.onpointerdown({...press(),pointerId:2})
+ }
+ window.onpointerup(press(kind==='quick'?294:300))
+ ok.match(el('bTip').textContent,/Early swipe registered/)
+ clock+=3000;frame(clock)
+ ok.equal(aiLog.at(-1).extra,'')
+ ok(aiLog.at(-1).offset>0)
+ ok.match(el('bDetails').textContent,/Early swipe registered/)
+ window.onpointerdown(press())
+}
 for(const end of ['late lift','cancel','hold','reverse','delayed']){
  window.onpointerdown(press())
  const begin=clock
