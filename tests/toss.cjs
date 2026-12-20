@@ -6,7 +6,9 @@ global.document={body:{setAttribute(){},append(){}},createElement:element,getEle
 global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.window={};global.requestAnimationFrame=()=>{}
 eval(require('fs').readFileSync('game.js','utf8')+`
 function check(v){if(!v)throw Error(state+' '+last)}
+themePanel.hidden=true;el("themePlayer").append=f=>{check(f.src.includes("EVy2qx8ED5Y"));el("themePlayer").innerHTML="playing"};themeToggle.onclick();check(!themePanel.hidden);themeToggle.onclick();check(themePanel.hidden&&!el("themePlayer").innerHTML);themeToggle.onclick()
 check(cover.open&&!toss.open);el("letsPlay").onclick();check(!cover.open)
+check(themePanel.hidden&&!el("themePlayer").innerHTML)
 check(toss.open&&state==='toss')
 toss.close()
 const random=Math.random

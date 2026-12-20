@@ -1285,9 +1285,28 @@ const lean=backFoot?1:-1
 man.position.z+=((lean*.13)-man.position.z)*.22
 effects(now);R.render(S,C)}
 const cover=el('cover')
-cover.oncancel=e=>e.preventDefault()
+const themeToggle=el('themeToggle'),themePanel=el('themePanel')
+function coverMusic(on){
+ if(on&&!cover.open)return
+ const player=el('themePlayer')
+ if(on){
+  const frame=document.createElement('iframe')
+  frame.title='IPL all team top players song — Homan stunts on YouTube'
+  frame.allow='autoplay; encrypted-media'
+  frame.referrerPolicy='strict-origin-when-cross-origin'
+  frame.src='https://www.youtube-nocookie.com/embed/EVy2qx8ED5Y?autoplay=1&playsinline=1&rel=0'
+  player.append(frame)
+ }else player.innerHTML=''
+ themePanel.hidden=!on
+ el('coverTitle').hidden=on
+ themeToggle.textContent=on?'■ Stop music':'♫ Play music'
+ themeToggle.setAttribute('aria-expanded',String(on))
+}
+themeToggle.onclick=()=>coverMusic(themePanel.hidden)
+cover.oncancel=e=>{e.preventDefault();if(!themePanel.hidden)coverMusic(false)}
 el('letsPlay').onclick=()=>{
  if(!cover.open)return
+ coverMusic(false)
  cover.close()
  restart()
  requestAnimationFrame(frame)
