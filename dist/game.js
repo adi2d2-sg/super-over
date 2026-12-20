@@ -330,7 +330,7 @@ function toggleMap(){
  const elapsed=performance.now()-mapPause
  if(state==='flight')start+=elapsed
  if(state==='result')hit+=elapsed
- mapDialog.close()
+ mapDialog.close();stadium()
  }else if(!modal.open){
  drawField();mapPause=performance.now();mapDialog.showModal();stadium()
  }
@@ -663,7 +663,7 @@ const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')
 const dust=Array.from({length:6},()=>{const dot=box(S,0xefcc88,0,0,0,.016,.016,.016);dot.visible=false;return dot})
 el('buzzChoice').hidden=!window.navigator?.vibrate
 // Decode samples once per page. A missing clip falls back to the procedural kit.
-const clips={},channels={},levels={master:80,match:90,crowd:58}
+const clips={},channels={},levels={master:80,match:90,crowd:58,music:55}
 let ambience=null,releaseSound=false
 function volume(){
  if(!channels.master)return
@@ -681,19 +681,25 @@ for(const key in levels){
   try{localStorage.setItem('mix.'+key,slider.value)}catch{}
  }
 }
-function playClip(name,level=1,rate=1,bus='match',loop=false){
+function playClip(name,level=1,rate=1,bus='match',loop=false,pan=0){
  if(!clips[name]||!audio)return false
  const source=audio.createBufferSource(),gain=audio.createGain()
  source.buffer=clips[name];source.loop=loop
  source.playbackRate.value=rate;gain.gain.value=level
- source.connect(gain);gain.connect(channels[bus])
+ source.connect(gain)
+ if(pan&&audio.createStereoPanner){
+  const stereo=audio.createStereoPanner()
+  stereo.pan.value=pan;gain.connect(stereo);stereo.connect(channels[bus])
+ }else gain.connect(channels[bus])
  source.start()
  return {source,gain}
 }
 function stadium(){
  if(!ambience&&clips.stands)ambience=playClip('stands',0,1,'crowd',true)
  if(!ambience)return
- const value=modal.open||mapDialog.open||state==='end'?.035:state==='flight'?.105:.17
+ const closeFinish=balls.length>=4&&(!target||target-runs<=6*(6-balls.length))
+ const value=modal.open||mapDialog.open||state==='end'?.035:
+  state==='flight'?.085:state==='result'?.12:closeFinish?.27:.17
  ambience.gain.gain.setTargetAtTime(value,audio.currentTime,.22)
 }
 function unlock(){
@@ -702,7 +708,7 @@ function unlock(){
  if(!audio){
   audio=new Context()
   for(const bus in levels)channels[bus]=audio.createGain()
-  channels.match.connect(channels.master);channels.crowd.connect(channels.master)
+  channels.match.connect(channels.master);channels.crowd.connect(channels.master);channels.music.connect(channels.master)
   const limiter=audio.createDynamicsCompressor()
   limiter.threshold.value=-7;limiter.ratio.value=6
   channels.master.connect(limiter);limiter.connect(audio.destination)
@@ -875,14 +881,14 @@ function effects(now){
   if(dot.visible)dot.position.copy(recent[i])
  })
 }
-function noise(seconds,frequency,volume,attack,delay=0){
+function noise(seconds,frequency,volume,attack,delay=0,bus="match"){
  if(!audio||muted)return
  const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*seconds),audio.sampleRate)
  const data=buffer.getChannelData(0)
  for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(.8+.12*Math.sin(i*.0013)+.08*Math.sin(i*.0027))
  const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
  src.buffer=buffer;filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=.85
- src.connect(filter);filter.connect(gain);gain.connect(channels.master||audio.destination)
+ src.connect(filter);filter.connect(gain);gain.connect(channels[bus]||audio.destination)
  const time=audio.currentTime+delay
  gain.gain.setValueAtTime(.0001,time);gain.gain.linearRampToValueAtTime(volume,time+attack)
  gain.gain.exponentialRampToValueAtTime(.0001,time+seconds)
@@ -890,14 +896,14 @@ function noise(seconds,frequency,volume,attack,delay=0){
 }
 function announce(){
  announced=true;banner.hidden=false
- if(caught&&!sample('glove',1.05,.85)){noise(.12,1100,.95,.006);tone(175,.11)}
+ if(caught&&!muted&&!playClip('glove',1.05,.85,'match',false,aim*.78)){noise(.12,1100,.95,.006);tone(175,.11)}
  if(last==='W'&&!caught&&!sample('stumps',1.05,1.06)){noise(.19,2400,.72,.003);tone(310,.14)}
  if(last!==0){
   const reaction=last===6?'six':last===4?'four':last==='W'?'gasp':'applause'
   if(sample(reaction,last===6?1:last===4?.78:last==='W'?.9:.38,1,'crowd'))return
   const level=last>=4||last==='W'?.32:.12
-  noise(2.1,720,level,.28,.07);noise(1.85,1450,level*.56,.34,.1)
-  for(let j=0;j<12;j++)noise(.13,2200,.09,.004,.15+j*.044)
+  noise(2.1,720,level,.28,.07,'crowd');noise(1.85,1450,level*.56,.34,.1,'crowd')
+  for(let j=0;j<12;j++)noise(.13,2200,.09,.004,.15+j*.044,'crowd')
  }
 }
 // Independent of the eleven players used by the interception model.
@@ -940,36 +946,76 @@ function officialCut(t){
  replayCam.updateProjectionMatrix()
  R.render(S,replayCam)
 }
+// Follow replay time so a skip never leaves scheduled running sounds behind.
+let runStep=-1,fieldImpact=false
+function fieldSound(name,level,rate,pan){
+ if(!audio||muted)return
+ const clip=playClip(name,level,rate,'match',false,pan)
+ if(clip)sounds.push(clip.source)
+}
+function fieldAudio(q,pct,running){
+ if(slowCut)return
+ if(running&&pct<.9){
+  const step=Math.floor(q/.17)
+  if(step!==runStep){
+   runStep=step
+   fieldSound('step'+(step%3+1),.21,1.07+(step%2)*.09,step%2?.32:-.32)
+  }
+ }
+ if(fieldImpact||pct<.73)return
+ fieldImpact=true
+ if(!contactMade&&last===0)fieldSound('glove',.53,.91,0)
+ if(contactMade&&typeof last==='number'&&last<4)
+  fieldSound('glove',.45,1.08,aim*.78)
+}
+function scorePhrase(notes,tempo,list){
+ if(!audio||muted||!audio.createOscillator)return
+ const at=audio.currentTime+.02
+ for(const [beat,midi,len,level] of notes){
+  const osc=audio.createOscillator(),gain=audio.createGain(),begin=at+beat*tempo,end=begin+len*tempo
+  osc.type=midi<55?'sine':'triangle'
+  osc.frequency.value=440*2**((midi-69)/12)
+  gain.gain.setValueAtTime(.0001,begin);gain.gain.exponentialRampToValueAtTime(level,begin+.022)
+  gain.gain.exponentialRampToValueAtTime(.0001,end)
+  osc.connect(gain);gain.connect(channels.music);osc.start(begin);osc.stop(end+.01);list.push(osc)
+  if(list===endingNotes)osc.onended=()=>{
+   const i=list.indexOf(osc)
+   if(i>=0)list.splice(i,1)
+   if(!list.length&&list===endingNotes)el('stopTune').hidden=true
+  }
+ }
+}
 let endingNotes=[],stepSound=-1,bounced=false
-function clearEnding(){
+function stopMusic(){
  for(const note of endingNotes)note.stop()
  endingNotes=[]
- el('confetti').innerHTML=''
  el('stopTune').hidden=true
+}
+function clearEnding(){
+ stopMusic()
+ el('confetti').innerHTML=''
 }
 function ending(){
  clearEnding()
- if(tied)return
+ if(tied){
+  scorePhrase([[0,60,2,.105],[1,67,2,.09],[2,69,3,.08]],.25,endingNotes)
+  el('stopTune').hidden=!endingNotes.length
+  return
+ }
  if(runs>opponent){
+  scorePhrase([[0,48,4,.12],[0,64,1.8,.13],[.75,67,1.7,.11],[1.5,72,2,.13],
+   [3,55,2,.1],[3,71,1.6,.1],[4,72,2,.11],[5,48,6,.14],[5,64,5,.09],[5,67,5,.08],[5,76,6,.11]],.255,endingNotes)
+  el('stopTune').hidden=!endingNotes.length
   if(!reduced?.matches)el('confetti').innerHTML=Array.from({length:84},(_,i)=>
    '<span style="left:'+Math.random()*100+'%;background:'+['#daff39','#ffb72a','#29caff','#ff5d8a','#ffffff'][i%5]+';animation-duration:'+(1.7+Math.random()*1.8)+'s;animation-delay:'+Math.random()*.9+'s;--drift:'+(Math.random()*24-12)+'vw"></span>').join('')
   return
  }
  if(!audio||muted)return
  // Short original descending minor phrase over a soft bass line.
- const at=audio.currentTime+.06
- for(const [beat,midi,len,level] of [[0,50,2,.055],[0,69,.9,.09],[.75,65,.85,.08],[1.5,64,.65,.075],[2,46,2,.045],[2,62,1.7,.08],[3.5,60,.75,.06],[4,45,1.4,.05],[4,57,1.15,.07],[5,50,2.6,.055],[5,62,2.5,.075],[5,65,2.1,.03]]){
-  const osc=audio.createOscillator(),gain=audio.createGain(),begin=at+beat*.58,end=begin+len*.65
-  osc.type=midi<55?'sine':'triangle'
-  osc.frequency.value=440*2**((midi-69)/12)
-  gain.gain.setValueAtTime(.0001,begin);gain.gain.exponentialRampToValueAtTime(level,begin+.055)
-  gain.gain.exponentialRampToValueAtTime(.0001,end)
-  osc.connect(gain);gain.connect(channels.master||audio.destination);osc.start(begin);osc.stop(end+.01);endingNotes.push(osc)
-  osc.onended=()=>{if(osc===endingNotes.at(-1))el('stopTune').hidden=true}
- }
- el('stopTune').hidden=false
+ scorePhrase([[0,50,2,.055],[0,69,.9,.09],[.75,65,.85,.08],[1.5,64,.65,.075],[2,46,2,.045],[2,62,1.7,.08],[3.5,60,.75,.06],[4,45,1.4,.05],[4,57,1.15,.07],[5,50,2.6,.055],[5,62,2.5,.075],[5,65,2.1,.03]],.58,endingNotes)
+ el('stopTune').hidden=!endingNotes.length
 }
-el('stopTune').onclick=clearEnding
+el('stopTune').onclick=stopMusic
 function matchAudio(t){
  if(!audio||muted)return
  if(t>=0&&!releaseSound){releaseSound=true;noise(.18,880,.055,.04)}
@@ -979,7 +1025,16 @@ function matchAudio(t){
 }
 
 function beginReplay(){
- slowCut=false
+ slowCut=false;runStep=-1;fieldImpact=false
+ if(high&&contactMade&&!muted){
+  const swell=playClip('stands',0,1.13,'crowd')
+  if(swell){
+   const now=audio.currentTime
+   swell.gain.gain.linearRampToValueAtTime(.36,now+.85)
+   swell.gain.gain.linearRampToValueAtTime(0,now+1.43)
+   sounds.push(swell.source)
+  }
+ }
  el('replayFlag').hidden=true
  replayLength=last===6?2.55:last===4?2.1:caught?2.05:last==='W'?1.5:last===0?1.3:1.85+last*.42
  announced=false;recent=[];banner.hidden=true
@@ -1017,6 +1072,7 @@ function playReplay(q){
  const pct=clamp(q/replayLength),u=clamp(pct/.74)
  const dx=-Math.sin(angle),dz=-Math.cos(angle)
  const running=last>0&&last<4
+ fieldAudio(q,pct,running)
  const boundaryHit=last===4||last===6
  const bowled=last==='W'&&!caught
  cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?64:43
@@ -1162,6 +1218,7 @@ if(q>=signalStart+(showSignal?1.35:0)){finishReplay();return}
 if(q>=signalStart){officialCut(q-signalStart);return}
 if(q>=replayLength){
  if(!slowCut){
+  scorePhrase(last==='W'?[[0,62,2,.09],[1,55,2,.085]]:[[0,67,2,.08],[1,74,2,.08]],.14,sounds)
   slowCut=true;recent=[];banner.hidden=true;announced=true;el('replayFlag').hidden=false
   for(const [o,p,r,v] of actors){o.position.copy(p);o.rotation.copy(r);o.visible=v}
  }

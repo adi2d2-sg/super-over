@@ -19,3 +19,5 @@ https://freesound.org/people/Sandermotions/sounds/494362/
 Crowd gasp.
 
 Edited excerpts, high-pass filtered, normalized and encoded as mono MP3. The stands loop is crossfaded. Playback pitch varies. Additional effects and music are generated in-game.
+
+Phase 2 uses the same recordings with stereo placement and original synthesized replay and result music.
