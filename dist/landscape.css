@@ -226,3 +226,7 @@ body:not(.waiting) #partner{display:none}
 @keyframes rain{from{transform:translate(0,0) rotate(0)}to{transform:translate(var(--drift),110vh) rotate(900deg) rotateY(750deg)}}
 .results #stopTune{padding:8px 12px;font-size:14px}
 @media(orientation:landscape) and (max-height:520px){.results #stopTune{grid-column:1;grid-row:5}#modal.results #reset{grid-row:6}}
+#mixer{background:#122e51;padding:12px;border-radius:14px;margin:12px auto}
+#mixer h3{margin:0 0 5px}#mixer label{display:flex;justify-content:space-between;align-items:center;min-height:36px;font-size:14px}
+#mixer input{accent-color:#dcff43;width:53%}
+#mixer a{color:#aeceef;font-size:13px}

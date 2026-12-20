@@ -332,7 +332,7 @@ function toggleMap(){
  if(state==='result')hit+=elapsed
  mapDialog.close()
  }else if(!modal.open){
- drawField();mapPause=performance.now();mapDialog.showModal()
+ drawField();mapPause=performance.now();mapDialog.showModal();stadium()
  }
 }
 el('mapBtn').onclick=el('returnGame').onclick=toggleMap
@@ -662,11 +662,71 @@ let tapStart=0,lastTap=-1,lastBeat=-1
 const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')
 const dust=Array.from({length:6},()=>{const dot=box(S,0xefcc88,0,0,0,.016,.016,.016);dot.visible=false;return dot})
 el('buzzChoice').hidden=!window.navigator?.vibrate
+// Decode samples once per page. A missing clip falls back to the procedural kit.
+const clips={},channels={},levels={master:80,match:90,crowd:58}
+let ambience=null,releaseSound=false
+function volume(){
+ if(!channels.master)return
+ for(const key in levels){
+  const value=key==='master'&&(muted||document.hidden)?0:levels[key]/100
+  channels[key].gain.setTargetAtTime(value,audio.currentTime,.02)
+ }
+}
+for(const key in levels){
+ const slider=el(key+'Volume')
+ try{const saved=localStorage.getItem('mix.'+key);if(saved!==null)levels[key]=Math.min(100,Math.max(0,+saved||0))}catch{}
+ slider.value=levels[key]
+ slider.oninput=()=>{
+  levels[key]=Number(slider.value);volume()
+  try{localStorage.setItem('mix.'+key,slider.value)}catch{}
+ }
+}
+function playClip(name,level=1,rate=1,bus='match',loop=false){
+ if(!clips[name]||!audio)return false
+ const source=audio.createBufferSource(),gain=audio.createGain()
+ source.buffer=clips[name];source.loop=loop
+ source.playbackRate.value=rate;gain.gain.value=level
+ source.connect(gain);gain.connect(channels[bus])
+ source.start()
+ return {source,gain}
+}
+function stadium(){
+ if(!ambience&&clips.stands)ambience=playClip('stands',0,1,'crowd',true)
+ if(!ambience)return
+ const value=modal.open||mapDialog.open||state==='end'?.035:state==='flight'?.105:.17
+ ambience.gain.gain.setTargetAtTime(value,audio.currentTime,.22)
+}
+function unlock(){
+ const Context=window.AudioContext||window.webkitAudioContext
+ if(!Context)return
+ if(!audio){
+  audio=new Context()
+  for(const bus in levels)channels[bus]=audio.createGain()
+  channels.match.connect(channels.master);channels.crowd.connect(channels.master)
+  const limiter=audio.createDynamicsCompressor()
+  limiter.threshold.value=-7;limiter.ratio.value=6
+  channels.master.connect(limiter);limiter.connect(audio.destination)
+  volume()
+  for(const name of 'willow1 willow2 bounce1 bounce2 step1 step2 step3 block edge glove tap stumps stands four six applause gasp'.split(' ')){
+   fetch('audio/'+name+'.mp3').then(r=>r.arrayBuffer()).then(data=>audio.decodeAudioData(data)).then(buffer=>{
+    clips[name]=buffer
+    if(name==='stands')stadium()
+   }).catch(()=>{})
+  }
+ }
+ if(audio.state==='suspended')audio.resume().catch(()=>{})
+}
+document.addEventListener?.('visibilitychange',volume)
+function sample(name,level=1,rate=1,bus='match'){
+ if(muted)return true
+ return !!playClip(name,level,rate*(.965+.07*Math.random()),bus)
+}
+
 function thump(freq,level){
  if(muted||!audio)return
  const now=audio.currentTime,o=audio.createOscillator(),g=audio.createGain()
  o.frequency.setValueAtTime(freq,now);o.frequency.exponentialRampToValueAtTime(freq*.45,now+.09)
- o.connect(g);g.connect(audio.destination)
+ o.connect(g);g.connect(channels.match||audio.destination)
  g.gain.setValueAtTime(level,now);g.gain.exponentialRampToValueAtTime(.0001,now+.11)
  o.start();o.stop(now+.12)
 }
@@ -682,7 +742,7 @@ function idleTap(now){
  gripBat()
  const key=Math.floor(elapsed/2600)*2+idx
  if(delta>=0&&delta<165&&lastTap!==key){
-  lastTap=key;thump(390,.11)
+  lastTap=key;if(!sample('tap',.22,1.15))thump(390,.11)
  }
  const at=bat.localToWorld(toe)
  dust.forEach((dot,i)=>{
@@ -711,7 +771,7 @@ function pulseMeter(now){
  if(el('buzz').checked)window.navigator?.vibrate?.(key%2?9:17)
 }
 function delivery(){
- stepSound=-1;bounced=false
+ stepSound=-1;bounced=false;releaseSound=false
  lastBeat=-1
  dust.forEach(dot=>dot.visible=false)
  let next
@@ -725,13 +785,13 @@ function delivery(){
  track.style.setProperty('--spot',spot*100+'%')
  track.style.setProperty('--radius',windowSize*spot*100+'%')
 }
-function tone(f,t=.1){if(!audio||muted)return;let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.connect(g);g.connect(audio.destination);g.gain.setValueAtTime(.12,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+t);o.start();o.stop(audio.currentTime+t)}
-el('sound').onclick=()=>{muted=!muted;el('wave').style.display=muted?'none':''}
+function tone(f,t=.1){if(!audio||muted)return;let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.connect(g);g.connect(channels.match||audio.destination);g.gain.setValueAtTime(.12,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+t);o.start();o.stop(audio.currentTime+t)}
+el('sound').onclick=()=>{muted=!muted;if(!muted)unlock();volume();el('wave').style.display=muted?'none':''}
 function select(h){if(state!=='ready')return;high=h;drawField();el('ground').className=h?'':'on';el('loft').className=h?'on':''}
 el('ground').onclick=()=>select(false);el('loft').onclick=()=>select(true)
 function board(){el('score').textContent=runs+'/'+wickets;el('left').textContent=6-balls.length;el('dots').innerHTML=Array.from({length:6},(_,i)=>'<i style="color:'+(balls[i]==='W'?'#ff8181':'#dbff48')+'">'+(balls[i]??'·')+'</i>').join('')}
 function ui(a,m,h){
-el('tv').disabled=state!=='ready'
+el('tv').disabled=state!=='ready';stadium()
 document.body.className=state==='ready'?'waiting':'playing'
 el('move').hidden=state!=='ready'
 guides.forEach(g=>g.visible=state==='ready')
@@ -772,10 +832,10 @@ function popup(end){
   el('info').textContent='Super Over '+round+' · '+(tied?'Level scores. You bat '+(target?'first':'second')+' next.':(runs>opponent?'You':'AI')+' won by '+((runs>opponent)===Boolean(target)?(2-(runs>opponent?wickets:aiWickets))+' wicket'+((runs>opponent?wickets:aiWickets)===1?'':'s'):Math.abs(runs-opponent)+' run'+(Math.abs(runs-opponent)===1?'':'s')))
   scorecard();ending()
  }
- el('beatOptions').hidden=end;el('resume').hidden=end;el('reset').textContent=tied?'Next Super Over':end?'Play again':'Restart';modal.showModal()
+ el('mixer').hidden=end;el('beatOptions').hidden=end;el('resume').hidden=end;el('reset').textContent=tied?'Next Super Over':end?'Play again':'Restart';modal.showModal();stadium()
 }
 el('help').onclick=()=>popup(false);el('reset').onclick=()=>begin(tied?round+1:1)
-function resumeGame(){if(state==='end')return begin(tied?round+1:1);start+=performance.now()-paused;modal.close()}
+function resumeGame(){if(state==='end')return begin(tied?round+1:1);start+=performance.now()-paused;modal.close();stadium()}
 el('resume').onclick=resumeGame;modal.oncancel=e=>{e.preventDefault();resumeGame()}
 const replayCam=new T.PerspectiveCamera(48,1,.04,180)
 const rope=new T.Mesh(new T.RingGeometry(42.83,43.08,128),new T.MeshBasicMaterial({color:white,side:T.DoubleSide}))
@@ -822,7 +882,7 @@ function noise(seconds,frequency,volume,attack,delay=0){
  for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(.8+.12*Math.sin(i*.0013)+.08*Math.sin(i*.0027))
  const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
  src.buffer=buffer;filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=.85
- src.connect(filter);filter.connect(gain);gain.connect(audio.destination)
+ src.connect(filter);filter.connect(gain);gain.connect(channels.master||audio.destination)
  const time=audio.currentTime+delay
  gain.gain.setValueAtTime(.0001,time);gain.gain.linearRampToValueAtTime(volume,time+attack)
  gain.gain.exponentialRampToValueAtTime(.0001,time+seconds)
@@ -830,9 +890,11 @@ function noise(seconds,frequency,volume,attack,delay=0){
 }
 function announce(){
  announced=true;banner.hidden=false
- if(caught){noise(.12,1100,.95,.006);tone(175,.11)}
- if(last==='W'&&!caught){noise(.19,2400,.72,.003);tone(310,.14)}
+ if(caught&&!sample('glove',1.05,.85)){noise(.12,1100,.95,.006);tone(175,.11)}
+ if(last==='W'&&!caught&&!sample('stumps',1.05,1.06)){noise(.19,2400,.72,.003);tone(310,.14)}
  if(last!==0){
+  const reaction=last===6?'six':last===4?'four':last==='W'?'gasp':'applause'
+  if(sample(reaction,last===6?1:last===4?.78:last==='W'?.9:.38,1,'crowd'))return
   const level=last>=4||last==='W'?.32:.12
   noise(2.1,720,level,.28,.07);noise(1.85,1450,level*.56,.34,.1)
   for(let j=0;j<12;j++)noise(.13,2200,.09,.004,.15+j*.044)
@@ -902,7 +964,7 @@ function ending(){
   osc.frequency.value=440*2**((midi-69)/12)
   gain.gain.setValueAtTime(.0001,begin);gain.gain.exponentialRampToValueAtTime(level,begin+.055)
   gain.gain.exponentialRampToValueAtTime(.0001,end)
-  osc.connect(gain);gain.connect(audio.destination);osc.start(begin);osc.stop(end+.01);endingNotes.push(osc)
+  osc.connect(gain);gain.connect(channels.master||audio.destination);osc.start(begin);osc.stop(end+.01);endingNotes.push(osc)
   osc.onended=()=>{if(osc===endingNotes.at(-1))el('stopTune').hidden=true}
  }
  el('stopTune').hidden=false
@@ -910,9 +972,10 @@ function ending(){
 el('stopTune').onclick=clearEnding
 function matchAudio(t){
  if(!audio||muted)return
+ if(t>=0&&!releaseSound){releaseSound=true;noise(.18,880,.055,.04)}
  const step=Math.floor((performance.now()-start)/205)
- if(t<0&&step>stepSound){stepSound=step;thump(124,.055);noise(.08,475,.12,.007)}
- if(t>=bounce&&!bounced){bounced=true;thump(245,.14);noise(.075,880,.18,.003)}
+ if(t<0&&step>stepSound){stepSound=step;if(!sample('step'+(step%3+1),.18+.025*step,.95))thump(124,.055)}
+ if(t>=bounce&&!bounced){bounced=true;if(!sample(slow?'bounce2':'bounce1',.62,slow?.91:1.06))thump(245,.14)}
 }
 
 function beginReplay(){
@@ -1046,17 +1109,19 @@ if(last==='W')wickets++;else runs+=last
 innings.push({player:striker,result:last,loft:high,point:shot?{x:shot.x,y:shot.y}:null})
 balls.push(last);board();state='result';hit=performance.now();dir=-aim*.85;contact=t
 if(contactMade){
- thump(perfect?570:290,perfect?.21:.13)
- noise(.095,perfect?2400:1150,perfect?.42:.25,.002)
+ const hitSound=gap===2||quality<.65?'edge':perfect&&!poor?(balls.length%2?'willow1':'willow2'):'block'
+ if(!sample(hitSound,perfect?1.12:.82,high?1.04:.96)){
+  thump(perfect?570:290,perfect?.21:.13)
+  noise(.095,perfect?2400:1150,perfect?.42:.25,.002)
+ }
 }else noise(.18,560,.1,.055)
 ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),feedback,target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress());beginReplay()}
 window.addEventListener?.('pointerdown',()=>{
- if(!audio&&window.AudioContext&&!muted)audio=new AudioContext()
+ if(!muted)unlock()
 },{once:true})
 function act(){if(modal.open||mapDialog.open)return
-if(!audio&&window.AudioContext)audio=new AudioContext()
-if(audio?.state==='suspended')audio.resume()
-if(state==='ready'){state='flight';start=performance.now();delivery();prepareRelease();el('pin').style.left='0';ui(swipe?'SWIPE':'SWING',plan,swipe?'Swipe and release in green':'Tap or press Space in green');tone(320)}
+unlock()
+if(state==='ready'){state='flight';start=performance.now();delivery();prepareRelease();el('pin').style.left='0';ui(swipe?'SWIPE':'SWING',plan,swipe?'Swipe and release in green':'Tap or press Space in green');stadium()}
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-approachMs)/duration))}
 
 onkeydown=e=>{
