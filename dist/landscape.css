@@ -186,3 +186,38 @@ body:not(.waiting) #partner{display:none}
 #pin{z-index:1}
 @media(orientation:portrait){#track{margin-top:38px}}
 @media(orientation:landscape) and (max-height:440px){#partner{font-size:12px;margin-bottom:2px}}
+#modal.results{width:580px;max-width:96vw;max-height:94dvh;overflow:auto;padding:16px 20px;line-height:1.25}
+.results #title{font-size:28px;margin:0}
+.results p{margin:6px auto 12px;font-size:14px;color:#cad9ec}
+.strip{display:grid;grid-template-columns:12% 19% 1fr;align-items:center;text-align:left;padding:5px 10px;background:#132f50;border-radius:9px;margin:3px 0}
+.strip strong{font-size:20px;letter-spacing:0}
+.strip div{display:flex;justify-content:space-around}
+.strip div span{font:bold 14px/26px Arial;width:26px;text-align:center;background:#081d36;border-radius:50%}
+#switcher{display:flex;margin:8px 0}
+#switcher button{flex:1;margin:2px;padding:10px 2px}
+#cardTable{border-collapse:collapse;width:100%;font-size:14px;text-align:right}
+#cardTable th:first-child{text-align:left}
+#cardTable th,#cardTable td{padding:6px 4px;border-bottom:1px solid #ffffff25}
+#figures span{display:block;font-size:12px;font-weight:400;color:#a9c4dc}
+#cardTable thead{color:#a9c4dc}
+#figures td:nth-child(2){color:#dcff43}
+#modal.results #reset{background:#dcff43;color:#091e39;margin-top:12px;padding:11px 26px}
+#wheel{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center}
+#wheel svg{width:100%;height:auto;max-height:250px;stroke-width:1}
+#key{display:flex;justify-content:space-around;font-size:13px;color:#c5d0dd}
+#key span:first-child{color:#55d7ff}#key span:nth-child(2){color:#d7ff42}#key span:nth-child(3){color:#ffb436}#key span:nth-child(4){color:#ff7486}
+#ballList button{display:flex;width:100%;justify-content:space-between;margin:3px 0;padding:8px;font-size:14px}
+#ballList [aria-pressed=true]{background:#254570;border-color:#dcff43}
+@media(max-width:490px){#modal.results{padding:12px 8px}#wheel{grid-template-columns:1fr}#wheel svg{max-height:190px}#cardTable{font-size:13px}}
+@media(orientation:landscape) and (max-height:520px){
+#modal.results{width:94vw;display:none;padding:10px}
+#modal.results[open]{display:grid;grid-template-columns:31% 1fr;align-items:center;column-gap:12px}
+#postgame{display:contents}
+#totals,#switcher,.results #title,.results #info,.results #reset{grid-column:1}
+#cardTable,#wheel{grid-column:2;grid-row:1/6}
+#switcher{flex-direction:column;margin:0}
+.strip{display:flex;justify-content:space-between;flex-wrap:wrap;padding:3px}
+.strip div{width:100%}.strip div span{font-size:12px;line-height:18px;width:18px}
+#ballList button{font-size:12px;padding:6px 2px}#modal.results #reset{margin:4px 0;padding:8px}
+.results #title{font-size:22px}.results p{margin:3px auto}#switcher button{padding:6px}
+}

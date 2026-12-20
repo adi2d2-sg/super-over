@@ -589,12 +589,56 @@ function flight(t){
  let y=t<bounce?launch.y*(1-u)+.115*u+.8*u*(1-u):.115+(height-.115)*v+.55*(1-bounce)*v*(1-v)
  ball.position.set(t<bounce?launch.x*(1-u)+landing*u:landing,Math.max(.115,y),-20+19.55*t+(launch.z+20)*Math.max(0,1-u))
 }
+let innings=[],lineup=[],aiBalls=[]
+const shotColor={0:'#c5d0dd',1:'#55d7ff',2:'#55d7ff',3:'#55d7ff',4:'#d7ff42',6:'#ffb436',W:'#ff7486'}
+function scoreStrip(name,total,out,items){
+ return '<div class="strip"><span>'+name+'</span><strong>'+total+'/'+out+'</strong><div>'+Array.from({length:6},(_,i)=>{
+  const value=items[i]
+  return '<span style="color:'+(shotColor[value]||'#7086a2')+'">'+(value??'–')+'</span>'
+ }).join('')+'</div></div>'
+}
+function scorecard(){
+ el('totals').innerHTML=scoreStrip('You',runs,wickets,balls)+scoreStrip('AI',opponent,aiWickets,aiBalls)
+ const rows=lineup.map((player,index)=>{
+  const faced=innings.filter(d=>d.player===player)
+  const sum=faced.reduce((s,d)=>s+(d.result==='W'?0:d.result),0)
+  const count=n=>faced.filter(d=>d.result===n).length
+  const status=count('W')?(faced.at(-1).point?'Caught':'Bowled'):index===2&&!faced.length&&wickets===0?'Did not bat':'Not out'
+  return '<tr><th scope="row">'+player.name+'<span>'+status+'</span></th><td>'+sum+'</td><td>'+faced.length+'</td><td>'+count(4)+'</td><td>'+count(6)+'</td><td>'+(faced.length?(100*sum/faced.length).toFixed(1):'–')+'</td></tr>'
+ }).join('')
+ el('figures').innerHTML=rows
+ el('ballList').innerHTML=innings.map((d,i)=>'<button data-ball="'+i+'">'+(i+1)+' · '+d.player.name+' <span style="color:'+shotColor[d.result]+'">'+d.result+'</span></button>').join('')
+ drawWheel(-1);showWheel(false)
+}
+function drawWheel(selected){
+ const lines=innings.map((d,i)=>{
+  if(!d.point)return ''
+  const x=100+d.point.x*2.15,y=78.5+d.point.y*2.15
+  return '<g opacity="'+(selected<0||selected===i?1:.14)+'" stroke="'+shotColor[d.result]+'" stroke-width="2.2"><line x1="100" y1="78.5" x2="'+x+'" y2="'+y+'"/><circle cx="'+x+'" cy="'+y+'" r="2.6" fill="'+shotColor[d.result]+'"/></g>'
+ }).join('')
+ el('spokes').innerHTML=lines
+ const d=innings[selected]
+ el('wheelNote').textContent=d?(!d.point?(d.result==='W'?'Bowled':'Missed')+' · No contact':(d.loft?'Lofted':'Grounded')+' · '+(d.result==='W'?'Caught':d.result+' run'+(d.result===1?'':'s'))):lines?'Select a ball to isolate its path.':'No bat contact this over.'
+ el('ballList').querySelectorAll?.('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
+}
+function showWheel(on){
+ el('cardTable').hidden=on;el('wheel').hidden=!on
+ el('cardTab').className=on?'':'on';el('wheelTab').className=on?'on':''
+ el('cardTab').setAttribute('aria-pressed',!on);el('wheelTab').setAttribute('aria-pressed',on)
+}
+el('wheelTab').onclick=()=>{drawWheel(-1);showWheel(true)}
+el('cardTab').onclick=()=>showWheel(false)
+el('ballList').onclick=e=>{
+ const btn=e.target.closest('button[data-ball]')
+ if(btn)drawWheel(btn.getAttribute('aria-pressed')==='true'?-1:Number(btn.dataset.ball))
+}
+
 let aiWickets
 function simulate(limit=Infinity){
- let total=0,out=0
+ aiBalls=[];let total=0,out=0
  for(let i=0;i<6&&out<2&&total<limit;i++){
  const r=[0,1,1,1,2,2,2,4,4,6,-1][Math.floor(Math.random()*11)]
- if(r<0)out++;else total+=r
+ aiBalls.push(r<0?"W":r);if(r<0)out++;else total+=r
  }
  aiWickets=out;return total
 }
@@ -702,6 +746,7 @@ function begin(n){
  striker=batter('Vaibav Suryavanshi',0,true)
  partner=batter('Siddarth A',1)
  reserve=batter('Kabir Sen',2)
+ innings=[];lineup=[striker,partner,reserve]
  modal.close();round=n;shot=null;last=null;tied=false;runs=wickets=0;balls=[]
  opponent=n%2?simulate():null;target=opponent===null?null:opponent+1
  el('goal').textContent=target?'AI '+opponent+'/'+aiWickets+' · TARGET':'ROUND';el('target').textContent=target||n
@@ -719,6 +764,12 @@ function popup(end){
  }
  el('title').textContent=end?(tied?'Scores level':runs>opponent?'You win!':'You lose'):'Super Over'
  el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+balls.length+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Tap Broadcast or Arcade between balls to switch views (V). Beat the simulated AI score. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Move along the crease with Q/E or tap a dot before Play Ball. Match the green marker to the red bounce line for full reach. Three or more steps away risks a miss. Open Field (M) and drag to set aim. Tap the mode button to switch. In Swipe mode drag on the pitch or Swipe pad in the shot direction and release in green. Faster swipes add power. Classic uses A/S/D or the map for aim, then tap Swing. Space uses your current aim. Before starting each ball, choose Front foot (F) for full balls and yorkers or Back foot (B) for bouncers to widen the green zone. Either works for good length. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
+ modal.className=end?'results':''
+ el('postgame').hidden=!end
+ if(end){
+  el('info').textContent='Super Over '+round+' · '+(tied?'Level scores. You bat '+(target?'first':'second')+' next.':(runs>opponent?'You':'AI')+' won by '+((runs>opponent)===Boolean(target)?(2-(runs>opponent?wickets:aiWickets))+' wicket'+((runs>opponent?wickets:aiWickets)===1?'':'s'):Math.abs(runs-opponent)+' run'+(Math.abs(runs-opponent)===1?'':'s')))
+  scorecard()
+ }
  el('beatOptions').hidden=end;el('resume').hidden=end;el('reset').textContent=tied?'Next Super Over':end?'Play again':'Restart';modal.showModal()
 }
 el('help').onclick=()=>popup(false);el('reset').onclick=()=>begin(tied?round+1:1)
@@ -913,6 +964,7 @@ last=missed?(line===0&&height<.8?'W':0):shot.runs
 contactMade=!missed;caught=contactMade&&last==='W'
 const feedback=missed?(timeout?(held?'Release sooner':'No swing detected'):gap>=3?'Out of reach':t<1?'Swung too early':'Swung too late'):caught?'Caught in the field':last===6?'Cleared the rope':last===4?'Through the gap':poor?'Wrong shot for length':gap===2?'Stretched for it':shot.d>25?'Stopped in the deep':'Fielded inside the ring'
 if(last==='W')wickets++;else runs+=last
+innings.push({player:striker,result:last,loft:high,point:shot?{x:shot.x,y:shot.y}:null})
 balls.push(last);board();state='result';hit=performance.now();dir=-aim*.85;contact=t
 tone(last==='W'?125:540,.18);ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),feedback,target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress());beginReplay()}
 window.addEventListener?.('pointerdown',()=>{
