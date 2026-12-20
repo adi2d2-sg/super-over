@@ -6,6 +6,7 @@ global.document={body:{setAttribute(){},append(){}},createElement:element,getEle
 global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.window={};global.requestAnimationFrame=()=>{}
 eval(require('fs').readFileSync('game.js','utf8')+`
 function check(v){if(!v)throw Error(state+' '+last)}
+el("letsPlay").onclick()
 begin(1,false)
 exitOpening()
 const played=[]

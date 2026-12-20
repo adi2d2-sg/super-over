@@ -1231,7 +1231,7 @@ if(state==='ready'){state='flight';start=performance.now();delivery();prepareRel
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-approachMs)/duration))}
 
 onkeydown=e=>{
-if(toss.open)return
+if(cover.open||toss.open)return
 if(introStart!==null){if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();exitOpening()}return}
 if(e.code==='KeyV'&&!e.repeat&&!modal.open&&!mapDialog.open){el('tv').onclick();return}
 if(state==='result'){e.preventDefault();if(!e.repeat&&['Space','Enter','Escape'].includes(e.code))finishReplay();return}
@@ -1284,7 +1284,15 @@ return}
 const lean=backFoot?1:-1
 man.position.z+=((lean*.13)-man.position.z)*.22
 effects(now);R.render(S,C)}
-restart();requestAnimationFrame(frame)
+const cover=el('cover')
+cover.oncancel=e=>e.preventDefault()
+el('letsPlay').onclick=()=>{
+ if(!cover.open)return
+ cover.close()
+ restart()
+ requestAnimationFrame(frame)
+}
+cover.showModal()
 if(window.ResizeObserver){
  const layoutObserver=new ResizeObserver(()=>{
   if(state==='ready'||state==='flight')fitPitch()

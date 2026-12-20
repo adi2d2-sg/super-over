@@ -253,3 +253,19 @@ body.tossing > :not(canvas):not(#toss){visibility:hidden}
  #toss[open]{grid-template-columns:1fr;text-align:center}
  #coinStage{height:26vh}#coin{width:min(34vw,17vh);font-size:min(16vw,8vh)}
 }
+
+#cover{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;border-radius:0;padding:0;overflow:hidden;background:#050e40}
+#cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:72% 26%}
+#coverMenu{position:absolute;left:5%;top:46%;transform:translateY(-50%);width:34%;text-align:center}
+#coverTitle{margin:0 0 .42em;font:1000 min(9vw,18vh)/.9 Arial,sans-serif;letter-spacing:-.065em;transform:skew(-10deg);color:#fff;text-shadow:0 .045em #4477ce,0 .085em #05102e;filter:drop-shadow(0 .04em .04em #030928)}
+#coverTitle span{display:block;color:#dcff43;font-size:1.2em;text-shadow:0 .04em #7eaa09,0 .075em #05102e}
+#letsPlay{margin:0;width:80%;padding:.55em .2em;background:#dcff43;color:#071445;font:900 clamp(18px,min(2.65vw,5.5vh),48px)/1.1 Arial,sans-serif;border:solid 3px #05102e;border-radius:8px;box-shadow:0 5px #80a717,0 8px #05102e}
+#letsPlay:active{transform:translateY(4px);box-shadow:0 2px #05102e}
+#letsPlay:focus-visible{outline:3px solid white;outline-offset:6px}
+@media(max-aspect-ratio:6/5){
+ #cover img{height:62%;object-position:97% center;mask-image:linear-gradient(black 80%,transparent)}
+ #coverMenu{inset:auto 0 7% 0;transform:none;width:100%}
+ #coverTitle{font-size:min(12vw,9vh);margin-bottom:.5em}
+ #coverTitle span{display:inline;font-size:1em}
+ #letsPlay{width:min(68%,340px);font-size:min(6vw,4vh)}
+}
