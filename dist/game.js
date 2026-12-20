@@ -55,10 +55,10 @@ function rigid(parent,build){
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
  parent.add(new T.Mesh(g,kitMat))
 }
-function player(x,z,c,bat=false){
+function player(x,z,c,bat=false,official=false){
  const p=group(S,x,0,z),id=bat?blueCount++:fieldPlayers.length
- if(!bat)fieldPlayers.push(p)
- const keeper=!bat&&id===10,padded=keeper||bat,accent=bat?0x46dafa:0x115444
+ if(!bat&&!official)fieldPlayers.push(p)
+ const keeper=!bat&&id===10,padded=keeper||bat,accent=official?navy:bat?0x46dafa:0x115444
  const toneColor=[0xb56843,0x804129,0xd88a5b,0x9d502f,0x653721][id%5]
  const hair=0x291f24,sole=0x213351,metal=0x8598ae
  const shadow=box(p,0x263729,.09,.028,.08,.38,.008,.24,orb)
@@ -93,7 +93,7 @@ function player(x,z,c,bat=false){
   part(toneColor,0,-.035,-.171,.027,.034,.028,facet)
   if(id%3===0)taper(hair,0,-.129,-.017,.142,.099,.091,1.05)
   part(id%3===0?0xc1846b:0x743e31,0,-.104,-.151,.061,.009,.009)
-  const cap=bat?navy:c
+  const cap=official?white:bat?navy:c
   part(cap,0,.12,.008,.205,.153,.211,facet)
   taper(cap,0,.095,0,.193,.202,.059,1.04)
   part(cap,0,.074,-.165,.198,.023,.164,facet)
@@ -113,11 +113,11 @@ function player(x,z,c,bat=false){
   p[a<0?'frontLeg':'backLeg']=leg
   const knee=leg.knee=group(leg,0,-.418,0)
   rigid(leg,(part,taper)=>{
-   taper(c,0,-.204,0,.121,.091,.445,1.1)
+   taper(official?0x10182a:c,0,-.204,0,.121,.091,.445,1.1)
    part(accent,a*.105,-.208,0,.018,.406,.041,cube,-a*.063)
   })
   rigid(knee,(part,taper)=>{
-   taper(c,0,-.186,0,.094,.071,.408)
+   taper(official?0x10182a:c,0,-.186,0,.094,.071,.408)
    part(white,0,-.421,-.039,.108,.088,.176,facet)
    part(sole,0,-.483,-.041,.193,.034,.288)
    part(accent,0,-.398,-.15,.133,.029,.048)
@@ -711,6 +711,7 @@ function pulseMeter(now){
  if(el('buzz').checked)window.navigator?.vibrate?.(key%2?9:17)
 }
 function delivery(){
+ stepSound=-1;bounced=false
  lastBeat=-1
  dust.forEach(dot=>dot.visible=false)
  let next
@@ -743,6 +744,7 @@ function ready(){
  ui(balls.length?'NEXT BALL':'PLAY BALL',plan,progress()+' · '+(2-wickets)+' wickets left');fitPitch()
 }
 function begin(n){
+ clearEnding();signal()
  striker=batter('Vaibav Suryavanshi',0,true)
  partner=batter('Siddarth A',1)
  reserve=batter('Kabir Sen',2)
@@ -768,7 +770,7 @@ function popup(end){
  el('postgame').hidden=!end
  if(end){
   el('info').textContent='Super Over '+round+' · '+(tied?'Level scores. You bat '+(target?'first':'second')+' next.':(runs>opponent?'You':'AI')+' won by '+((runs>opponent)===Boolean(target)?(2-(runs>opponent?wickets:aiWickets))+' wicket'+((runs>opponent?wickets:aiWickets)===1?'':'s'):Math.abs(runs-opponent)+' run'+(Math.abs(runs-opponent)===1?'':'s')))
-  scorecard()
+  scorecard();ending()
  }
  el('beatOptions').hidden=end;el('resume').hidden=end;el('reset').textContent=tied?'Next Super Over':end?'Play again':'Restart';modal.showModal()
 }
@@ -836,6 +838,83 @@ function announce(){
   for(let j=0;j<12;j++)noise(.13,2200,.09,.004,.15+j*.044)
  }
 }
+// Independent of the eleven players used by the interception model.
+const umpire=player(-.87,-22.6,0xe53244,false,true)
+umpire.rotation.y=PI-.04
+umpire.number.visible=false
+rigid(umpire.head,(part,taper)=>{
+ taper(white,0,.095,0,.344,.353,.032)
+ taper(white,0,.184,0,.17,.215,.156)
+ taper(navy,0,.14,0,.215,.22,.045)
+})
+const finger=box(umpire.arms[0].fore,0xd88a5b,0,-.415,0,.039,.156,.042)
+function signal(t=-1){
+ const up=Math.min(1,Math.max(0,t/.34)),ease=up*up*(3-2*up)
+ finger.visible=t>=0&&last==='W'&&up>.45
+ umpire.arms.forEach((arm,i)=>{
+  const side=i?1:-1
+  arm.rotation.set(.11,0,side*.1,'YXZ')
+  arm.fore.rotation.set(.12,0,0)
+  if(t<0)return
+  if(last===6||last==='W'&&!i){
+   arm.rotation.x=.11+ease*(PI-.11)
+   arm.rotation.z=side*(.1+.09*ease)
+   arm.fore.rotation.x=.12*(1-ease)
+  }else if(last===4&&!i){
+   arm.rotation.x=.11+ease*(PI/2-.11)
+   arm.rotation.y=ease*(.84*Math.cos(Math.max(0,t-.3)*6.6)-.28)
+   arm.fore.rotation.x=.14
+  }
+ })
+}
+function officialCut(t){
+ signal(t)
+ ball.visible=false;effects(0)
+ el('replayFlag').hidden=true;banner.hidden=false
+ replayCam.aspect=innerWidth/innerHeight
+ replayCam.fov=replayCam.aspect<1?59:39
+ replayCam.position.set(-1.29,1.48,-19.34-.29*t)
+ replayCam.lookAt(-.87,1.38,-22.6)
+ replayCam.updateProjectionMatrix()
+ R.render(S,replayCam)
+}
+let endingNotes=[],stepSound=-1,bounced=false
+function clearEnding(){
+ for(const note of endingNotes)note.stop()
+ endingNotes=[]
+ el('confetti').innerHTML=''
+ el('stopTune').hidden=true
+}
+function ending(){
+ clearEnding()
+ if(tied)return
+ if(runs>opponent){
+  if(!reduced?.matches)el('confetti').innerHTML=Array.from({length:84},(_,i)=>
+   '<span style="left:'+Math.random()*100+'%;background:'+['#daff39','#ffb72a','#29caff','#ff5d8a','#ffffff'][i%5]+';animation-duration:'+(1.7+Math.random()*1.8)+'s;animation-delay:'+Math.random()*.9+'s;--drift:'+(Math.random()*24-12)+'vw"></span>').join('')
+  return
+ }
+ if(!audio||muted)return
+ // Short original descending minor phrase over a soft bass line.
+ const at=audio.currentTime+.06
+ for(const [beat,midi,len,level] of [[0,50,2,.055],[0,69,.9,.09],[.75,65,.85,.08],[1.5,64,.65,.075],[2,46,2,.045],[2,62,1.7,.08],[3.5,60,.75,.06],[4,45,1.4,.05],[4,57,1.15,.07],[5,50,2.6,.055],[5,62,2.5,.075],[5,65,2.1,.03]]){
+  const osc=audio.createOscillator(),gain=audio.createGain(),begin=at+beat*.58,end=begin+len*.65
+  osc.type=midi<55?'sine':'triangle'
+  osc.frequency.value=440*2**((midi-69)/12)
+  gain.gain.setValueAtTime(.0001,begin);gain.gain.exponentialRampToValueAtTime(level,begin+.055)
+  gain.gain.exponentialRampToValueAtTime(.0001,end)
+  osc.connect(gain);gain.connect(audio.destination);osc.start(begin);osc.stop(end+.01);endingNotes.push(osc)
+  osc.onended=()=>{if(osc===endingNotes.at(-1))el('stopTune').hidden=true}
+ }
+ el('stopTune').hidden=false
+}
+el('stopTune').onclick=clearEnding
+function matchAudio(t){
+ if(!audio||muted)return
+ const step=Math.floor((performance.now()-start)/205)
+ if(t<0&&step>stepSound){stepSound=step;thump(124,.055);noise(.08,475,.12,.007)}
+ if(t>=bounce&&!bounced){bounced=true;thump(245,.14);noise(.075,880,.18,.003)}
+}
+
 function beginReplay(){
  slowCut=false
  el('replayFlag').hidden=true
@@ -851,7 +930,7 @@ function beginReplay(){
 }
 function finishReplay(){
  if(state!=='result')return
- el('replayFlag').hidden=true;skip.hidden=true;banner.hidden=true
+ signal();el('replayFlag').hidden=true;skip.hidden=true;banner.hidden=true
  for(const [o,p,r,v] of actors){o.position.copy(p);o.rotation.copy(r);o.visible=v}
  for(const src of sounds)src.stop()
  sounds=[];actors=[];recent=[]
@@ -966,7 +1045,11 @@ const feedback=missed?(timeout?(held?'Release sooner':'No swing detected'):gap>=
 if(last==='W')wickets++;else runs+=last
 innings.push({player:striker,result:last,loft:high,point:shot?{x:shot.x,y:shot.y}:null})
 balls.push(last);board();state='result';hit=performance.now();dir=-aim*.85;contact=t
-tone(last==='W'?125:540,.18);ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),feedback,target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress());beginReplay()}
+if(contactMade){
+ thump(perfect?570:290,perfect?.21:.13)
+ noise(.095,perfect?2400:1150,perfect?.42:.25,.002)
+}else noise(.18,560,.1,.055)
+ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),feedback,target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress());beginReplay()}
 window.addEventListener?.('pointerdown',()=>{
  if(!audio&&window.AudioContext&&!muted)audio=new AudioContext()
 },{once:true})
@@ -999,7 +1082,7 @@ const reach=Math.max(-.42,Math.min(.42,landing+crease*.23))
 if(state!=='result')battingPose(now,live?Math.min(1,Math.max(0,t*1.8)):0,0,reach)
 if(state==='ready')idleTap(now)
 if(live){
-pulseMeter(now)
+pulseMeter(now);matchAudio(t)
 el('pin').style.left=Math.max(0,Math.min(99,t*duration*pace*100))+'%'
 ball.visible=true
 if(t<0)bowlingHand(ball.position);else flight(t)
@@ -1008,7 +1091,10 @@ if(t>=(swipe?1.32:Math.min(1.31,1/spot)))resolve(1.32,true)}
 if(state==='result'){
 battingPose(now,1,Math.min(1,q*4),reach)
 const highlight=broadcast&&(last===4||last===6||last==='W')&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-if(q>=replayLength+(highlight?1.65:0)){finishReplay();return}
+const signalStart=replayLength+(highlight?1.65:0)
+const showSignal=(last===4||last===6||last==='W')&&!reduced?.matches
+if(q>=signalStart+(showSignal?1.35:0)){finishReplay();return}
+if(q>=signalStart){officialCut(q-signalStart);return}
 if(q>=replayLength){
  if(!slowCut){
   slowCut=true;recent=[];banner.hidden=true;announced=true;el('replayFlag').hidden=false

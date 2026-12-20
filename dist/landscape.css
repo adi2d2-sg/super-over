@@ -221,3 +221,8 @@ body:not(.waiting) #partner{display:none}
 #ballList button{font-size:12px;padding:6px 2px}#modal.results #reset{margin:4px 0;padding:8px}
 .results #title{font-size:22px}.results p{margin:3px auto}#switcher button{padding:6px}
 }
+#confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:99}
+#confetti span{position:absolute;top:-18px;width:8px;height:14px;animation:rain linear both}
+@keyframes rain{from{transform:translate(0,0) rotate(0)}to{transform:translate(var(--drift),110vh) rotate(900deg) rotateY(750deg)}}
+.results #stopTune{padding:8px 12px;font-size:14px}
+@media(orientation:landscape) and (max-height:520px){.results #stopTune{grid-column:1;grid-row:5}#modal.results #reset{grid-row:6}}
