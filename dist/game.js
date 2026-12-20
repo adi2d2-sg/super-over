@@ -79,7 +79,7 @@ function player(x,z,c,bat=false){
  number.geometry=new T.PlaneGeometry(.25,.25)
  number.material.map.repeat.x=.3;number.material.map.offset.x=.35
  number.position.set(0,1.234,.162);number.rotation.x=.105;p.add(number)
- const head=group(p,0,1.704,0)
+ const head=group(p,0,1.704,0);p.head=head;p.number=number
  rigid(head,(part,taper)=>{
   part(toneColor,0,.008,0,.166,.197,.168,facet)
   taper(toneColor,0,-.072,-.012,.16,.114,.16,.96)
@@ -174,8 +174,42 @@ for(let x of [-1,1])for(let [a,b] of [[4,4],[17,-3],[23,-9]])player(x*a,b,yellow
 player(.24,3.5,yellow)
 let bat=group(man,.44,1.04,-.34)
 box(bat,navy,0,0,0,.055,.45,.055);box(bat,0xf5ca86,0,-.57,0,.184,.76,.09);box(bat,0xfc5120,0,-.45,.048,.17,.26,.01)
-function gripPose(reach){
- bat.position.set(.095+.18*reach,1.145,-.302)
+let striker,partner,reserve
+function batter(name,number,left=Math.random()<.5){
+ return {name,number,hand:left?1:-1}
+}
+function changeEnds(){
+ if(last==='W')striker=reserve
+ else if(last===1||last===3)[striker,partner]=[partner,striker]
+}
+function setLineup(){
+ man.scale.x=striker.hand
+ man.number.scale.x=striker.hand
+ man.number.material=shirts[striker.number]
+ runners.forEach((p,i)=>{
+  const who=i?partner:striker
+  p.number.material=shirts[who.number]
+  p.scale.x=who.hand;p.number.scale.x=who.hand
+ })
+ el('striker').textContent=striker.name+' · '+(striker.hand===1?'LHB':'RHB')
+}
+function guardX(){return -.36*striker.hand-crease*.23}
+function battingPose(now,load,release,reach){
+ const side=striker.hand
+ const turn=-1.29+.47*release+side*aim*.08
+ man.rotation.order='YXZ'
+ man.rotation.set(-.075,side*turn,0,'YXZ')
+ // Keep the helmet looking down the pitch as the shoulders open.
+ man.head.rotation.y=-turn-side*.06
+ man.head.rotation.x=.045
+ const step=backFoot?-.085:.085
+ man.frontLeg.rotation.set(.18, .34,-.17-step)
+ man.backLeg.rotation.set(.19,-.08,.17-step)
+ man.frontLeg.knee.rotation.x=-.33
+ man.backLeg.knee.rotation.x=-.34
+ man.position.y=-.022
+ bat.rotation.set(.035+.11*load,.08,-.02+.22+.67*load+.04*Math.sin(now*.004)-release*(high?3.35:2.6))
+ bat.position.set(.025-.10*release,1.033+.105*load+.15*release,-.316-side*.21*reach*load)
  gripBat()
 }
 let ball=box(S,0xe01330,0,0,0,.105,.105,.105,orb);ball.visible=false
@@ -540,7 +574,7 @@ function pacePose(seconds,active){
  left.fore.rotation.x=.1*(1-gather)+.82*run+.46*follow+.1*recover
 }
 function prepareRelease(){
- man.position.x=-.55-crease*.23;man.position.z=backFoot?.13:-.13
+ man.position.x=guardX();man.position.z=backFoot?.13:-.13
  pacePose(0,true)
  bowlingHand(launch)
  pacePose(-approachMs/1000,true)
@@ -598,13 +632,17 @@ el('tv').disabled=state!=='ready'
 document.body.className=state==='ready'?'waiting':'playing'
 el('move').hidden=state!=='ready'
 guides.forEach(g=>g.visible=state==='ready')
-action.textContent=a;el('msg').textContent=m;el('hint').textContent=h;inputMode();track.hidden=state!=='flight';document.querySelector('nav').hidden=state!=='ready';action.disabled=state==='result'}
+action.textContent=a;el('deliveryText').textContent=m;el('hint').textContent=h;inputMode();track.hidden=state!=='flight';document.querySelector('nav').hidden=state!=='ready';action.disabled=state==='result'}
 function progress(){return target? (target-runs)+' needed from '+(6-balls.length)+' balls':'Bat first · Set a target'}
 function ready(){
+ setLineup()
  state='ready';ball.visible=false;board();prepare()
  ui(balls.length?'NEXT BALL':'PLAY BALL',plan,progress()+' · '+(2-wickets)+' wickets left');fitPitch()
 }
 function begin(n){
+ striker=batter('Vaibav Suryavanshi',0,true)
+ partner=batter('Arjun Rao',1)
+ reserve=batter('Kabir Sen',2)
  modal.close();round=n;shot=null;last=null;tied=false;runs=wickets=0;balls=[]
  opponent=n%2?simulate():null;target=opponent===null?null:opponent+1
  el('goal').textContent=target?'AI '+opponent+'/'+aiWickets+' · TARGET':'ROUND';el('target').textContent=target||n
@@ -643,6 +681,8 @@ const runners=[-1,1].map(side=>{
  p.arms[1].rotation.x=.55;p.blade=blade
  return p
 })
+const shirts=[man.number.material,runners[1].number.material,label('31','#0953be','white',.83,.25,104).material]
+shirts[2].map.repeat.x=.3;shirts[2].map.offset.x=.35
 const banner=el('announcement'),skip=el('skip')
 let replayLength,announced,actors=[],sounds=[],recent=[],stamp=0
 function effects(now){
@@ -709,7 +749,7 @@ function finishReplay(){
  man.visible=true;ball.visible=false;effects(0)
  document.body.className='playing'
  if(target&&runs>=target||wickets===2||balls.length===6){state='end';popup(true)}
- else ready()
+ else {changeEnds();ready()}
 }
 skip.onclick=e=>{e.stopPropagation();finishReplay()}
 function stride(p,t){
@@ -836,13 +876,13 @@ if(!modal.open&&e.code in keys){e.preventDefault();choose(keys[e.code]);return}
 if(e.code==='Space'&&!modal.open){e.preventDefault();if(!e.repeat)act()}}
 function frame(now){requestAnimationFrame(frame);if(introStart!==null){flyover(now);return}if(modal.open||mapDialog.open)return
 let live=state==='flight',q=state==='result'?(now-hit)/1000:0,t=live?(now-start-approachMs)/duration:-1
-man.position.x+=(-.55-crease*.23-man.position.x)*.26
+man.position.x+=(guardX()-man.position.x)*.26
 if(state!=='result'){
  for(const f of fieldPlayers)if(f!==bowler)faceStriker(f)
  pacePose(live?(now-start-approachMs)/1000:-approachMs/1000,live)
 }
 const reach=Math.max(-.42,Math.min(.42,landing+crease*.23))
-man.rotation.y=state==='result'?aim*.62*Math.min(1,q*5):aim*.14;bat.rotation.z=.62+Math.sin(now*.003)*.05;bat.rotation.x=.1;gripPose(live?reach*Math.max(0,t):0)
+if(state!=='result')battingPose(now,live?Math.min(1,Math.max(0,t*1.8)):0,0,reach)
 if(live){
 el('pin').style.left=Math.max(0,Math.min(99,t*duration*pace*100))+'%'
 ball.visible=true
@@ -850,7 +890,7 @@ if(t<0)bowlingHand(ball.position);else flight(t)
 track.className=Math.abs(t-1)<=windowSize?"active":""
 if(t>=(swipe?1.32:Math.min(1.31,1/spot)))resolve(1.32,true)}
 if(state==='result'){
-bat.rotation.x=.1+Math.min(1,q*4)*(high?2.9:2.3);bat.rotation.z=.62-Math.min(1,q*5)*1.3;gripPose(reach)
+battingPose(now,1,Math.min(1,q*4),reach)
 const highlight=broadcast&&(last===4||last===6||last==='W')&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 if(q>=replayLength+(highlight?1.65:0)){finishReplay();return}
 if(q>=replayLength){
@@ -868,10 +908,6 @@ R.render(S,replayCam)
 return}
 const lean=backFoot?1:-1
 man.position.z+=((lean*.13)-man.position.z)*.22
-man.frontLeg.rotation.x+=((backFoot?.06:.39)-man.frontLeg.rotation.x)*.22
-man.backLeg.rotation.x+=((backFoot?-.39:-.06)-man.backLeg.rotation.x)*.22
-man.rotation.x+=(lean*.065-man.rotation.x)*.22
-man.position.y=-.027
 effects(now);R.render(S,C)}
 restart();requestAnimationFrame(frame)
 if(window.ResizeObserver){
