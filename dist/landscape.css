@@ -176,3 +176,13 @@ body.waiting:has(#aim:not([hidden])) #mode{top:55px;left:calc(var(--gap) + 97px)
 }
 #striker{display:block;color:#dcff43;font-size:clamp(12px,1vw,16px);line-height:1.3;margin-bottom:3px}
 @media(orientation:landscape) and (max-height:440px){[data-view=tv] #msg{top:22%}#msg{width:30vw}}
+#partner{display:block;font-size:13px;font-weight:500;color:#d2e4fa;margin-bottom:5px}
+body:not(.waiting) #partner{display:none}
+#beatOptions{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:12px auto;font-size:14px}
+#beatOptions input{accent-color:#caff46}
+#track{--beat:0;--lo:calc(var(--spot) - var(--radius));--hi:calc(var(--spot) + var(--radius));background:linear-gradient(90deg,#e82d42,#ff8930 calc(var(--lo) * .66),#ffe756 var(--lo),#c8fc25 var(--lo),#afff28 var(--spot),#c8fc25 var(--hi),#ffe756 var(--hi),#ff8930 calc(var(--hi) + (100% - var(--hi)) * .34),#e82d42);box-shadow:0 0 calc(3px + 11px * var(--beat)) #ff774a99}
+#track::before{content:'';position:absolute;inset:0 var(--hi) 0 var(--lo);right:calc(100% - var(--hi));border-radius:9px;box-shadow:0 0 calc(3px + 16px * var(--beat)) #cbff38;transform:scaleY(calc(1 + .22 * var(--beat)))}
+#pulse{position:absolute;left:var(--spot);bottom:100%;font:24px/1 Arial;color:#ff5763;text-shadow:0 1px 3px #44192a,0 0 calc(12px * var(--beat)) #ff5262;transform:translateX(-50%) scale(calc(1 + .38 * var(--beat)));transform-origin:bottom;pointer-events:none}
+#pin{z-index:1}
+@media(orientation:portrait){#track{margin-top:38px}}
+@media(orientation:landscape) and (max-height:440px){#partner{font-size:12px;margin-bottom:2px}}
