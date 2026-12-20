@@ -1746,15 +1746,23 @@ function aim(e){
  if(!p)return
  x=clamp(p.x,-1.6,1.6);d=clamp(.65-p.z,.35,11);target()
 }
+// Keep the camera-facing timing cue independent of the pitch's bounce decal.
+const cue=new T.Mesh(new T.RingGeometry(.69,1,48),new T.MeshBasicMaterial({
+ color:0xff2238,transparent:true,depthTest:false,depthWrite:false,fog:false
+}))
+cue.visible=false;cue.renderOrder=100;S.add(cue)
 let missedRelease=null
 function inGreen(t){return Math.abs(t-goal)<=width+1e-9}
 function runMarker(t){
- const ring=marks[1],locked=inGreen(t)&&!missedRelease
+ const ring=cue,locked=inGreen(t)&&!missedRelease
  const delta=missedRelease?.t??t
  const distance=locked?0:delta<goal?-clamp((goal-width-delta)/(goal-width)):clamp((delta-goal-width)/(1-goal-width))
  ring.visible=true
  ring.position.set(x+direction*distance*.83,.065,.65-d-distance*3.2)
- ring.scale.setScalar(locked?.64:1)
+ ring.quaternion.copy(C.quaternion)
+ const depth=-ring.position.clone().applyMatrix4(C.matrixWorldInverse).z
+ const radius=clamp(innerHeight*.03,12,24)*(locked?.8:1)
+ ring.scale.setScalar(2*radius*depth/(innerHeight*C.projectionMatrix.elements[5]))
  ring.material.color.setHex(locked?0xffffff:0xff2238)
  $('bar').className=locked?'active':''
 }
@@ -1801,8 +1809,7 @@ function deliver(now,t,drift=0,curve=0,pace){
  const power=pace??(mode.selectedIndex===1?clamp(t/.87):[.68,1,.15][$('speed').selectedIndex])
  pacePose(0,true);bowlingHand(launch)
  shot=calculate(t,power,drift,curve)
- marks[1].material.color.setHex(0xff5341)
- marks[1].scale.setScalar(1)
+ cue.visible=false
  phase='flight';releaseTime=now;gesture=null
  $('bar').hidden=true;go.textContent=shot.speed+' km/h';$('tip').textContent=shot.timed?variation.value+' · '+lengthName(shot.depth):'No-ball · Missed green'
 }
@@ -1917,7 +1924,6 @@ function tick(now){
  const t=(now-startTime)/1950
  if(phase==='run'){
   pulseMeter(now,$('bar'),startTime,runBpm)
-  runMarker(t)
   $('pin').style.left=clamp(t)*100+'%'
   if(!missedRelease&&mode.selectedIndex===1)go.textContent=Math.round(clamp(t/.87)*100)+'%'
   if(t>=1){
@@ -1941,6 +1947,8 @@ function tick(now){
  C.fov=(C.aspect<1?35:30)-k*10
  C.lookAt(0,.3+1.35*k-1.25*follow,-9.5+2.5*k+5*follow)
  C.updateProjectionMatrix();C.updateMatrixWorld()
+ cue.visible=phase==='run'
+ if(cue.visible)runMarker(t)
  pacePose(phase==='aim'?-2:phase==='run'?Math.min(0,(t-goal)*1.95):elapsed,phase!=='aim')
  for(const dot of guide)dot.visible=phase==='aim'
  const moving=phase==='flight'||phase==='review'
@@ -1955,6 +1963,7 @@ function tick(now){
 }
 
 function destroy(){
+ S.remove(cue);cue.geometry.dispose();cue.material.dispose()
  for(const o of [...marks,...guide,...trail]){S.remove(o);o.material.dispose()}
  marks.forEach(m=>m.geometry.dispose())
  ball.visible=shade.visible=false;man.visible=true

@@ -15,8 +15,15 @@ function releaseAt(fraction){
  ok(center>=68&&center<=83&&radius>0)
  frame(clock+45)
  ok(bar.style['--beat']>0)
+ const marker=S.children.find(o=>o.geometry?.type==="RingGeometry"&&o.material.color.getHex()===0xff2238&&o.visible)
+ ok(marker,"Missing red ring at end of run-up frame")
+ const from=marker.position.clone()
  clock+=1950*(center+radius*(2*fraction-1))/100
  frame(clock)
+ ok(marker.visible&&marker.position.distanceTo(from)>.1)
+ const projected=marker.position.clone().project(C)
+ ok(Math.abs(projected.x)<1&&Math.abs(projected.y)<1)
+ ok.equal(marker.material.color.getHex(),fraction>=0&&fraction<=1?0xffffff:0xff2238)
  ok.equal(bar.className,fraction>=0&&fraction<=1?'active':'')
 }
 const press=(y=300)=>({target:el('bGo'),isPrimary:true,pointerId:1,clientY:y,clientX:250})
@@ -33,7 +40,9 @@ function bowlOver(){
   frame(clock)
   if(i%3!==1)window.onpointerdown(press())
   window.onpointerup(press(120))
-  frame(clock+300);clock+=3000;frame(clock)
+  frame(clock+300)
+ ok(!S.children.some(o=>o.renderOrder===100&&o.visible))
+ clock+=3000;frame(clock)
   if(hub.open&&bowling)click(0)
   if(state==='result'){frame(clock+180);frame(clock+1100);finishReplay()}
  }
