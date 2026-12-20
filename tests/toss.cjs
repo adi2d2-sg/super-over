@@ -10,7 +10,7 @@ check(!openingTrack.paused&&!el('coverTitle').hidden)
 themeToggle.onclick();check(openingTrack.paused)
 themeToggle.onclick();check(!openingTrack.paused)
 openingTrack.currentTime=8
-check(cover.open&&!toss.open);el("letsPlay").onclick();check(!cover.open)
+check(cover.open&&!toss.open);el("letsPlay").onclick();check(!cover.open&&hub.open);launchMode('legacy')
 check(openingTrack.paused&&openingTrack.currentTime===0)
 check(toss.open&&state==='toss')
 toss.close()

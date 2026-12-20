@@ -1,0 +1,52 @@
+#hub{padding:clamp(12px,3vw,30px);width:min(94vw,680px);max-width:96vw;max-height:94dvh;text-align:left;background:linear-gradient(145deg,#112e53,#061732 75%);border:1px solid #81baf744;box-shadow:0 20px 80px #020b22aa;overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+#hub::backdrop{background:#03102ac9}
+#hub h2{font:italic 1000 clamp(23px,3.5vw,36px)/1 Arial;letter-spacing:-1px;margin:10px 0 16px}
+#hub small,#defend small{font:bold 11px Arial;letter-spacing:1.6px;color:#dcff43}
+#hub p{color:#ccdef5;font-size:14px;line-height:1.45;margin:8px 0}
+#hub button,#defend button,#hub select,#defend select{font:bold 14px Arial;background:#223e60;color:white;border:1px solid #ffffff33;padding:12px;border-radius:10px;cursor:pointer;margin:0;min-width:0}
+#hub button:hover,#defend button:hover{filter:brightness(1.2)}
+#hub button.primary,#defend #bGo{background:#dbff36;color:#061c37;font-weight:1000}
+#hub .cards{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+#hub .cards button{text-align:left;font-size:clamp(15px,2vw,21px);padding:15px}
+#hub .cards span{display:block;font:600 13px/1.35 Arial;opacity:.83;margin-top:6px}
+#hub .actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center;margin-top:12px}
+#hub .actions>*{flex:auto}
+#hub label{font-size:12px;color:#c2d5f0}
+#hub select{display:block;width:100%;margin-top:3px}
+#hub .boardGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center}
+#hub svg{width:100%;height:auto;touch-action:none;display:block}
+#hub button:disabled{opacity:.45}
+#hub .invalid{color:#ff967d}
+#hub .scoreLine{font-size:clamp(18px,3vw,28px);color:white}
+#hub .series{display:flex;gap:5px;flex-wrap:wrap}
+#hub .series b{background:#ffffff17;border-radius:7px;min-width:34px;padding:7px;text-align:center}
+body.bowling>:not(#defend):not(canvas):not(dialog),body.menu>:not(dialog):not(canvas){display:none!important}
+body.bowling:after{display:none}
+body.bowling canvas{z-index:0;touch-action:none}
+#defend{position:fixed;inset:0;pointer-events:none;z-index:10;font-size:clamp(12px,1.55vw,17px)}
+#defend :is(button,select){pointer-events:auto;touch-action:manipulation}
+#bTop,#bSetup,#bRead,#bBottom{position:absolute}
+#bTop{top:2%;inset-inline:2%;display:flex;justify-content:space-between;align-items:start}
+#bScore,#bSetup,#bRead,#bBottom{background:#081c39f5;border:1px solid #ffffff30;border-radius:14px;padding:12px;box-shadow:0 5px 16px #03133744}
+#bSetup{left:2%;top:21%;width:min(24%,240px);display:grid;gap:6px}
+#bRead{right:2%;top:23%;width:min(24%,260px);text-align:left;line-height:1.4}
+#bRead h2{color:#dbff36;margin:6px 0;font-size:1.35em}
+#bBottom{left:2%;right:2%;bottom:3%;display:flex;align-items:center;gap:12px}
+#bHint{flex:1;text-align:left}
+#defend #bGo{width:24%;padding:16px 4px;font-size:1.3em;font-style:italic;touch-action:none;box-shadow:0 4px #88ad2a}
+#bBar{height:16px;background:linear-gradient(90deg,#e4533a,#ffc32f,#ee5039);position:relative;margin-top:6px;border-radius:5px}
+#bPin,#bZone{position:absolute;height:100%;background:#6afa5b}
+#bPin{height:150%;top:-25%;width:4px;background:#fff;box-shadow:0 0 4px #000}
+#bTop #bSound,#bTop #bMenu{background:#081c39}
+#modal.results .strip>div{flex-wrap:wrap}
+@media(max-height:570px){#defend :is(button,select){padding:6px;font-size:12px}#bSetup{top:18%;gap:3px;padding:6px}#bScore,#bRead,#bBottom{padding:7px}#defend #bGo{padding:9px 2px}#bBottom{bottom:2%}#hub .cards button{padding:10px}#hub .boardGrid svg{max-height:62vh}#hub h2{margin:5px 0 9px}}
+@media(orientation:portrait){#bSetup{top:12%;width:96%;grid-template-columns:repeat(3,1fr);padding:6px;gap:4px}#defend :is(button,select){font-size:11px;padding:9px 2px}#bRead{top:auto;bottom:18%;width:96%;padding:8px}#bRead h2{display:inline;margin-left:8px}#bScore{padding:8px}#bBottom{padding:8px}#hub .boardGrid{grid-template-columns:1fr}#hub svg{max-height:34vh}}
+#hub{margin:auto;overscroll-behavior:contain}
+#hub .cards[hidden]{display:none!important}
+#defend #bScore b,#hub b{font-size:inherit;color:#dcff43}
+#hub .cards button.primary{background:linear-gradient(125deg,#ebff78,#b8f115)}
+#bRead small{letter-spacing:.4px}
+#bSetup{max-height:56vh;overflow-y:auto;pointer-events:auto;touch-action:pan-y}
+#hub button:focus-visible,#defend button:focus-visible{outline:3px solid white}
+@media(orientation:landscape) and (max-height:520px){.results #home{grid-column:2;grid-row:6}#hub{padding:12px 20px}#hub .cards{margin:7px 0}#hub .actions{margin-top:7px}}
+@media(orientation:landscape) and (max-height:390px){#bSetup{grid-template-columns:1fr 1fr;width:31%;max-width:none}#defend #bSetup>*{font-size:11px;padding:7px 1px}#bSetup #bVariation{grid-column:1/-1}}

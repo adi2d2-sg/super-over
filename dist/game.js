@@ -16,8 +16,9 @@ for(let z of [0,-20]){
 function label(str,bg,fg,w,h,size=68){let a=document.createElement('canvas');a.width=512;a.height=128;let k=a.getContext('2d');k.fillStyle=bg;k.fillRect(0,0,512,128);k.fillStyle=fg;k.font='italic 1000 '+size+'px Arial';k.textAlign='center';k.fillText(str,256,64+size*.35);let tex=new T.CanvasTexture(a);tex.colorSpace=T.SRGBColorSpace;return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}))}
 let ads=[label('SUPER OVER','#13274a','#fff',9,1.25),label('SIX!','#d5ff35','#122648',9,1.25,96)]
 let crowd=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),22000),n=0
+const terraces=[]
 for(let j=0;j<32;j++){
-let g=group(S,0,0,-10);g.rotation.y=(j+16)*Math.PI/16
+let g=group(S,0,0,-10);terraces.push(g);g.rotation.y=(j+16)*Math.PI/16
 for(let l=0;l<2;l++){
 let y=l*4
 box(g,navy,0,y+1,-50,10.2,2,5)
@@ -257,7 +258,7 @@ function flyover(now){
  }else{
   tvCam.position.set(4.6-(t-2.6)*.84,1.58,-22.7)
   tvCam.lookAt(bowler.position.x,1.32,bowler.position.z)
-  el('headline').textContent='Left-arm pace'
+  el('headline').textContent=grounds[currentVenue]
   el('subline').textContent='Opening delivery   •   Over '+round
  }
  tvCam.updateProjectionMatrix();R.render(S,tvCam)
@@ -273,9 +274,9 @@ el('tv').onclick=()=>{
 function highlightCamera(t){
  const cam=replayCam,b=ball.position
  const dx=-Math.sin(angle),dz=-Math.cos(angle)
- if(last==='W'&&!caught){
+ if(last==='W'&&(!caught||!shot?.nearest)){
   cam.position.set(-1.55,1.03,2.1);cam.lookAt(0,.55,.6)
- }else if(caught){
+ }else if(caught&&shot?.nearest){
   const p=shot.nearest.obj.position
   cam.position.set(p.x-2.8*dx-1.45*dz,1.25,p.z-2.8*dz+1.45*dx)
   cam.lookAt(p.x,1.36,p.z)
@@ -529,10 +530,11 @@ for(const surface of [pitchInput,action]){
   drawField()
  }
 }
-action.onclick=R.domElement.onclick=()=>{if(state==='ready'||!swipe)act()}
+action.onclick=R.domElement.onclick=()=>{if(!bowling&&(state==='ready'||!swipe))act()}
 function prepare(){
  placeField();drawField()
- const [kind,side,change]=bag.pop()
+ let [kind,side,change]=bag.pop()
+ if(gameType==='nets'&&netLength>=0)kind=netLength
  line=side;slow=change
  const [name,meters,h]=types[kind]
  length=name;height=h
@@ -592,7 +594,7 @@ function flight(t){
 let innings=[],lineup=[],aiBalls=[]
 const shotColor={0:'#c5d0dd',1:'#55d7ff',2:'#55d7ff',3:'#55d7ff',4:'#d7ff42',6:'#ffb436',W:'#ff7486'}
 function scoreStrip(name,total,out,items){
- return '<div class="strip"><span>'+name+'</span><strong>'+total+'/'+out+'</strong><div>'+Array.from({length:6},(_,i)=>{
+ return '<div class="strip"><span>'+name+'</span><strong>'+total+'/'+out+'</strong><div>'+Array.from({length:Math.max(6,items.length)},(_,i)=>{
   const value=items[i]
   return '<span style="color:'+(shotColor[value]||'#7086a2')+'">'+(value??'–')+'</span>'
  }).join('')+'</div></div>'
@@ -607,6 +609,20 @@ function scorecard(){
   return '<tr><th scope="row">'+player.name+'<span>'+status+'</span></th><td>'+sum+'</td><td>'+faced.length+'</td><td>'+count(4)+'</td><td>'+count(6)+'</td><td>'+(faced.length?(100*sum/faced.length).toFixed(1):'–')+'</td></tr>'
  }).join('')
  el('figures').innerHTML=rows
+ el('aiTab').hidden=gameType!=='full'
+ el('batHead').textContent='Your batting'
+ el('aiTab').className=''
+ el('aiTab').onclick=()=>{
+  showWheel(false)
+  el('cardTab').className='';el('aiTab').className='on'
+  el('batHead').textContent='AI batting'
+  el('figures').innerHTML=squad.map(p=>{
+   const faced=aiLog.filter(o=>o.batter===p.name)
+   const status=faced.find(o=>o.reason)?.reason||(p.faced?'Not out':'Did not face')
+   return '<tr><th>'+p.name+'<span>'+status+'</span></th><td>'+p.score+'</td><td>'+p.faced+'</td><td>'+faced.filter(o=>o.result===4).length+'</td><td>'+faced.filter(o=>o.result===6).length+'</td><td>'+(p.faced?(p.score*100/p.faced).toFixed(1):'–')+'</td></tr>'
+  }).join('')
+ }
+ el('cardTab').onclick=()=>{el('figures').innerHTML=rows;el('batHead').textContent='Your batting';showWheel(false)}
  el('ballList').innerHTML=innings.map((d,i)=>'<button data-ball="'+i+'">'+(i+1)+' · '+d.player.name+' <span style="color:'+shotColor[d.result]+'">'+d.result+'</span></button>').join('')
  drawWheel(-1);showWheel(false)
 }
@@ -622,6 +638,7 @@ function drawWheel(selected){
  el('ballList').querySelectorAll?.('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
 }
 function showWheel(on){
+ el('aiTab').className=''
  el('cardTable').hidden=on;el('wheel').hidden=!on
  el('cardTab').className=on?'':'on';el('wheelTab').className=on?'on':''
  el('cardTab').setAttribute('aria-pressed',!on);el('wheelTab').setAttribute('aria-pressed',on)
@@ -795,21 +812,27 @@ function tone(f,t=.1){if(!audio||muted)return;let o=audio.createOscillator(),g=a
 el('sound').onclick=()=>{muted=!muted;if(!muted)unlock();volume();el('wave').style.display=muted?'none':''}
 function select(h){if(state!=='ready')return;high=h;drawField();el('ground').className=h?'':'on';el('loft').className=h?'on':''}
 el('ground').onclick=()=>select(false);el('loft').onclick=()=>select(true)
-function board(){el('score').textContent=runs+'/'+wickets;el('left').textContent=6-balls.length;el('dots').innerHTML=Array.from({length:6},(_,i)=>'<i style="color:'+(balls[i]==='W'?'#ff8181':'#dbff48')+'">'+(balls[i]??'·')+'</i>').join('')}
+function board(){
+ if(gameType==='nets'){
+  el('score').textContent=runs+' runs';el('target').textContent=practiceBalls
+  el('goal').textContent='FACED';el('left').textContent='∞'
+  el('dots').innerHTML=balls.map(v=>'<i>'+v+'</i>').join('');return
+ }
+ el('score').textContent=runs+'/'+wickets;el('left').textContent=6-balls.length;el('dots').innerHTML=Array.from({length:6},(_,i)=>'<i style="color:'+(balls[i]==='W'?'#ff8181':'#dbff48')+'">'+(balls[i]??'·')+'</i>').join('')}
 function ui(a,m,h){
 el('tv').disabled=state!=='ready';stadium()
 document.body.className=state==='ready'?'waiting':'playing'
 el('move').hidden=state!=='ready'
 guides.forEach(g=>g.visible=state==='ready')
 action.textContent=a;el('deliveryText').textContent=m;el('hint').textContent=h;inputMode();track.hidden=state!=='flight';document.querySelector('nav').hidden=state!=='ready';action.disabled=state==='result'}
-function progress(){return target? (target-runs)+' needed from '+(6-balls.length)+' balls':'Bat first · Set a target'}
+function progress(){if(gameType==='nets')return 'Practice · '+practiceBalls+' balls';return target? (target-runs)+' needed from '+(6-balls.length)+' balls':'Bat first · Set a target'}
 function ready(){
  tapStart=performance.now();lastTap=-1
  setLineup();man.position.x=guardX()
  state='ready';ball.visible=false;board();prepare()
- ui(balls.length?'NEXT BALL':'PLAY BALL',plan,progress()+' · '+(2-wickets)+' wickets left');fitPitch()
+ ui(balls.length?'NEXT BALL':'PLAY BALL',plan,progress()+(gameType==='nets'?'':' · '+(2-wickets)+' wickets left'));fitPitch()
 }
-function begin(n,batFirst){
+function begin(n,batFirst,actual){
  toss.close()
  document.body.className='waiting'
  clearEnding();signal()
@@ -818,11 +841,11 @@ function begin(n,batFirst){
  reserve=batter('Kabir Sen',2)
  innings=[];lineup=[striker,partner,reserve]
  modal.close();round=n;shot=null;last=null;tied=false;runs=wickets=0;balls=[]
- opponent=batFirst?null:simulate();target=opponent===null?null:opponent+1
+ opponent=batFirst?null:actual??simulate();target=opponent===null?null:opponent+1
  el('goal').textContent=target?'AI '+opponent+'/'+aiWickets+' · TARGET':'ROUND';el('target').textContent=target||n
  bag=[0,1,2,3,1,2].map((k,i)=>[k,i%3-1,i===4])
  for(let i=5;i>0;i--){let j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
- ready();shift(0);stance(false);select(false);choose(0);opening()
+ ready();shift(0);stance(false);select(false);choose(0);if(gameType!=='nets')opening()
 }
 const toss=el('toss'),coin=el('coin'),choiceA=el('tossA'),choiceB=el('tossB')
 toss.oncancel=e=>e.preventDefault()
@@ -834,7 +857,8 @@ function tossOptions(title,detail,a,first,b,second){
  if(toss.open&&first)choiceA.focus()
 }
 function restart(){
- if(tied)return begin(round+1,!!target)
+ if(tied&&gameType==='bat')return launchMode('bat')
+ if(tied)return startRound(round+1,!!target)
  clearEnding();modal.close();stopGesture()
  state='toss';document.body.className='tossing'
  const initialFace=Math.random()<.5?'0deg':'180deg'
@@ -857,11 +881,11 @@ function restart(){
    const detail=called+' · '+sides[result]+' landed'
    if(won){
     tossOptions('You won the toss',detail+'. Set a target or chase the AI score.',
-     'Bat first',()=>begin(1,true),'Bat second',()=>begin(1,false))
+     'Bat first',()=>startRound(1,true),'Bat second',()=>startRound(1,false))
    }else{
     const batFirst=Math.random()<.5
     tossOptions('AI won the toss',detail+'. AI chose to bat '+(batFirst?'second.':'first.'),
-     batFirst?'Bat first · Set a target':'Bat second · Chase',()=>begin(1,batFirst))
+     batFirst?'Bat first · Set a target':'Bat second · Chase',()=>startRound(1,batFirst))
    }
   },reduced?.matches?50:1250)
  }
@@ -877,21 +901,24 @@ function popup(end){
  stopGesture()
  paused=performance.now()
  if(end){
- if(!target)opponent=simulate(runs+1)
+ if(!target&&gameType!=='full')opponent=simulate(runs+1)
  tied=runs===opponent
  }
  el('title').textContent=end?(tied?'Scores level':runs>opponent?'You win!':'You lose'):'Super Over'
- el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+balls.length+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Tap Broadcast or Arcade between balls to switch views (V). Beat the simulated AI score. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Move along the crease with Q/E or tap a dot before Play Ball. Match the green marker to the red bounce line for full reach. Three or more steps away risks a miss. Open Field (M) and drag to set aim. Tap the mode button to switch. In Swipe mode drag on the pitch or Swipe pad in the shot direction and release in green. Faster swipes add power. Classic uses A/S/D or the map for aim, then tap Swing. Space uses your current aim. Before starting each ball, choose Front foot (F) for full balls and yorkers or Back foot (B) for bouncers to widen the green zone. Either works for good length. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
+ el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+balls.length+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Tap Broadcast or Arcade between balls to switch views (V). Chase the target or set a score to defend. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Move along the crease with Q/E or tap a dot before Play Ball. Match the green marker to the red bounce line for full reach. Three or more steps away risks a miss. Open Field (M) and drag to set aim. Tap the mode button to switch. In Swipe mode drag on the pitch or Swipe pad in the shot direction and release in green. Faster swipes add power. Classic uses A/S/D or the map for aim, then tap Swing. Space uses your current aim. Before starting each ball, choose Front foot (F) for full balls and yorkers or Back foot (B) for bouncers to widen the green zone. Either works for good length. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
  modal.className=end?'results':''
  el('postgame').hidden=!end
  if(end){
   el('info').textContent='Super Over '+round+' · '+(tied?'Level scores. You bat '+(target?'first':'second')+' next.':(runs>opponent?'You':'AI')+' won by '+((runs>opponent)===Boolean(target)?(2-(runs>opponent?wickets:aiWickets))+' wicket'+((runs>opponent?wickets:aiWickets)===1?'':'s'):Math.abs(runs-opponent)+' run'+(Math.abs(runs-opponent)===1?'':'s')))
+  if(tied&&gameType==='bat')el('info').textContent='Scores level · Start another chase'
   scorecard();ending()
+  if(!tied)recordMatch()
+  if(!tied&&gameType!=='legacy')el('info').textContent+=' · '+awards()
  }
- el('mixer').hidden=end;el('beatOptions').hidden=end;el('resume').hidden=end;el('reset').textContent=tied?'Next Super Over':end?'Play again':'Restart';modal.showModal();stadium()
+ el('mixer').hidden=end;el('beatOptions').hidden=end;el('resume').hidden=end;el('reset').textContent=tied&&gameType!=='bat'?'Next Super Over':end?'Play again':'Restart';modal.showModal();stadium()
 }
-el('help').onclick=()=>popup(false);el('reset').onclick=()=>restart()
-function resumeGame(){if(state==='end')return restart();start+=performance.now()-paused;modal.close();stadium()}
+el('help').onclick=()=>popup(false);el('reset').onclick=()=>{modal.close();if(tied)restart();else launchMode(gameType)}
+function resumeGame(){if(state==='end')return mainMenu();start+=performance.now()-paused;modal.close();stadium()}
 el('resume').onclick=resumeGame;modal.oncancel=e=>{e.preventDefault();resumeGame()}
 const replayCam=new T.PerspectiveCamera(48,1,.04,180)
 const rope=new T.Mesh(new T.RingGeometry(42.83,43.08,128),new T.MeshBasicMaterial({color:white,side:T.DoubleSide}))
@@ -947,9 +974,9 @@ function noise(seconds,frequency,volume,attack,delay=0,bus="match"){
 function announce(){
  announced=true;banner.hidden=false
  if(caught&&!muted&&!playClip('glove',1.05,.85,'match',false,aim*.78)){noise(.12,1100,.95,.006);tone(175,.11)}
- if(last==='W'&&!caught&&!sample('stumps',1.05,1.06)){noise(.19,2400,.72,.003);tone(310,.14)}
+ if(last==='W'&&!caught&&!specialOut&&!sample('stumps',1.05,1.06)){noise(.19,2400,.72,.003);tone(310,.14)}
  if(last!==0){
-  const reaction=last===6?'six':last===4?'four':last==='W'?'gasp':'applause'
+  const reaction=bowling?(last==='W'?'six':last>=4?'gasp':'applause'):last===6?'six':last===4?'four':last==='W'?'gasp':'applause'
   if(sample(reaction,last===6?1:last===4?.78:last==='W'?.9:.38,1,'crowd'))return
   const level=last>=4||last==='W'?.32:.12
   noise(2.1,720,level,.28,.07,'crowd');noise(1.85,1450,level*.56,.34,.1,'crowd')
@@ -1105,7 +1132,18 @@ function finishReplay(){
  for(const p of runners)p.visible=false
  man.visible=true;ball.visible=false;effects(0)
  document.body.className='playing'
- if(target&&runs>=target||wickets===2||balls.length===6){state='end';popup(true)}
+ if(bowling){bowling.after();return}
+ if(gameType==='nets'){
+  practiceBalls++
+  if(last==='W')wickets=0
+  if(!bag.length){bag=[0,1,2,3,1,2].map((k,i)=>[k,i%3-1,i===4]).sort(()=>Math.random()-.5);balls=[];innings=[]}
+  ready();return
+ }
+ if(target&&runs>=target||wickets===2||balls.length===6){
+  state='end'
+  if(gameType==='full'&&!target)interval('You',runs,wickets,balls,()=>startBowling(runs+1))
+  else popup(true)
+ }
  else {changeEnds();ready()}
 }
 skip.onclick=e=>{e.stopPropagation();finishReplay()}
@@ -1124,7 +1162,7 @@ function playReplay(q){
  const running=last>0&&last<4
  fieldAudio(q,pct,running)
  const boundaryHit=last===4||last===6
- const bowled=last==='W'&&!caught
+ const bowled=last==='W'&&!caught&&!specialOut
  cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?64:43
  ball.visible=true
  let d=shot?shot.d:4
@@ -1179,6 +1217,24 @@ function playReplay(q){
    })
   }
  }
+ if(specialOut==='Stumped'||specialOut==='Caught behind'){
+  const keeper=fieldPlayers[10]
+  keeper.position.z=3.6-2.55*u
+  keeper.arms.forEach(arm=>arm.rotation.x=1.3*u)
+  if(specialOut==='Stumped'){
+   man.position.z=-1.12
+   wickets3D[3].position.y=.79-.7*clamp((u-.8)*5)
+  }
+  b.z=Math.min(b.z,keeper.position.z-.25)
+  cam.position.set(3,1.4,1.8);cam.lookAt(0,.67,.45)
+ }
+ if(specialOut==='Run out'&&pct>.52){
+  const dash=clamp((pct-.52)/.38)
+  const runner=runners[0];runner.visible=true;runner.position.set(.43,0,-10+dash*9.8);stride(runner,q)
+  b.x*=1-dash;b.z=b.z*(1-dash)+.65*dash;b.y=.36+dash*(1-dash)*3
+  wickets3D[3].position.y=.79-.7*clamp((dash-.92)*13)
+  cam.position.set(4,1.25,2);cam.lookAt(0,.6,0)
+ }
  if(running){
   man.visible=false
   const count=Math.min(last-.0001,pct*last/.9)
@@ -1199,7 +1255,7 @@ function playReplay(q){
  cam.updateProjectionMatrix()
 }
 
-function resolve(t,timeout=false){let err=Math.abs(t-1),perfect=err<=windowSize
+function resolve(t,timeout=false){specialOut='';let err=Math.abs(t-1),perfect=err<=windowSize
 ring.visible=false
 const poor=high&&length==='Yorker'||!high&&length==='Bouncer'
 const gap=Math.abs(lane-crease),missed=timeout||err>(swipe?.265:.21)||gap>=3
@@ -1231,7 +1287,7 @@ if(state==='ready'){state='flight';start=performance.now();delivery();prepareRel
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-approachMs)/duration))}
 
 onkeydown=e=>{
-if(cover.open||toss.open)return
+if(cover.open||toss.open||hub.open||bowling)return
 if(introStart!==null){if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();exitOpening()}return}
 if(e.code==='KeyV'&&!e.repeat&&!modal.open&&!mapDialog.open){el('tv').onclick();return}
 if(state==='result'){e.preventDefault();if(!e.repeat&&['Space','Enter','Escape'].includes(e.code))finishReplay();return}
@@ -1243,7 +1299,11 @@ if(!modal.open&&['KeyF','KeyB'].includes(e.code))stance(e.code==='KeyB')
 const keys={KeyA:-1,KeyS:0,KeyD:1,ArrowLeft:-1,ArrowUp:0,ArrowDown:0,ArrowRight:1}
 if(!modal.open&&e.code in keys){e.preventDefault();choose(keys[e.code]);return}
 if(e.code==='Space'&&!modal.open){e.preventDefault();if(!e.repeat)act()}}
-function frame(now){requestAnimationFrame(frame);if(toss.open){R.render(S,C);return}if(introStart!==null){flyover(now);return}if(modal.open||mapDialog.open)return
+function frame(now){requestAnimationFrame(frame);
+ if(hub.open||cover.open)return
+ driftSky(now)
+ if(bowling&&state!=='result'){bowling.tick(now);return}
+ if(toss.open){R.render(S,C);return}if(introStart!==null){flyover(now);return}if(modal.open||mapDialog.open)return
 let live=state==='flight',q=state==='result'?(now-hit)/1000:0,t=live?(now-start-approachMs)/duration:-1
 man.position.x+=(guardX()-man.position.x)*.26
 if(state!=='result'){
@@ -1308,7 +1368,7 @@ el('letsPlay').onclick=()=>{
  coverMusic(false)
  openingTrack.currentTime=0
  cover.close()
- restart()
+ mainMenu()
  requestAnimationFrame(frame)
 }
 cover.showModal()
@@ -1319,3 +1379,656 @@ if(window.ResizeObserver){
  })
  for(const item of [document.querySelector('section'),document.querySelector('nav'),el('aim'),el('move'),el('msg'),el('track')])layoutObserver.observe(item)
 }
+// Match flow. The batting score always belongs to the human team.
+const hub=el('hub')
+let gameType='legacy',bowling=null,specialOut='',practiceBalls=0,netLength=-1,freeHit=false
+let squad=[],defence,session,aiLog=[],career={faced:0,conceded:0,bowled:0,sixes:0,fours:0,dots:0,games:0,wins:0,runs:0,wickets:0,best:0,xp:0,streak:0,badges:[]}
+try{Object.assign(career,JSON.parse(localStorage.getItem('superOverCareer')||'{}'))}catch{}
+function panel(kicker,title,html,buttons){
+ hub.innerHTML='<small>SUPER OVER &nbsp; / &nbsp; '+kicker+'</small><h2>'+title+'</h2>'+html+'<div class="actions">'+buttons.map(([name,,primary],i)=>'<button data-do="'+i+'" class="'+(primary?'primary':'')+'">'+name+'</button>').join('')+'</div>'
+ hub.onclick=e=>{
+  const btn=e.target.closest('[data-do]')
+  if(btn)buttons[+btn.dataset.do][1]()
+ }
+ if(!hub.open)hub.showModal()
+ hub.scrollTop=0
+}
+hub.oncancel=e=>e.preventDefault()
+function closeHub(){hub.close()}
+function selectBox(id,title,items,pick=0){
+ return '<label>'+title+'<select id="'+id+'">'+items.map((v,i)=>'<option '+(pick===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
+}
+function mainMenu(){
+ modal.close();mapDialog.close();toss.close();clearEnding();stopGesture()
+ if(bowling)bowling.destroy()
+ introStart=null;el('intro').hidden=true
+ state='menu';document.body.className='menu';gameType='menu';tied=false
+ const choices=[['Full Super Over','Toss, bat and bowl. Play both innings.'],['Batting Challenge','Chase a simulated score in six balls.'],['Bowling Challenge','Defend a score against three AI batters.'],['Practice','Unlimited batting or bowling drills.']]
+ panel('PLAY','Choose your match','<div class="cards">'+choices.map(([name,desc],i)=>'<button data-do="'+(i+3)+'" class="'+(!i?'primary':'')+'">'+name+'<span>'+desc+'</span></button>').join('')+'</div>',[
+ ['Career · '+career.xp+' XP',showCareer],['Stadium',groundMenu],['Title screen',()=>location.reload()]])
+ const choose=hub.onclick
+ hub.onclick=e=>{
+  const b=e.target.closest('[data-do]')
+  if(b&&+b.dataset.do>=3)launchMode(['full','bat','bowl','practice'][+b.dataset.do-3])
+  else choose(e)
+ }
+}
+function showCareer(){
+ panel('ON THIS DEVICE','Career','<p class="scoreLine">'+career.wins+' wins · '+career.games+' matches · '+career.xp+' XP</p><p>'+career.runs+' runs · '+career.wickets+' wickets · Best '+career.best+' · Win streak '+career.streak+'</p><p>Strike rate '+(career.faced?100*career.runs/career.faced:0).toFixed(1)+' · '+career.fours+' fours · '+career.sixes+' sixes<br>Economy '+(career.bowled?6*career.conceded/career.bowled:0).toFixed(2)+' · '+career.dots+' dot balls</p><p>'+ (career.badges.join(' · ')||'Win your first match to earn a badge.')+'</p><p>Jersey colours unlock at 100 and 250 XP.</p>'+selectBox('kit','Batting jersey',['Royal blue',...(career.xp>=100?['Teal']:[]),...(career.xp>=250?['Violet']:[])],career.kit||0),[['Save & return',()=>{career.kit=el('kit').selectedIndex;saveCareer();applyKit();mainMenu()},true]])
+}
+function applyKit(){
+ const color=[blue,0x009987,0x9334e8][career.kit||0]
+ for(const p of [man,...runners])p.traverse(o=>{
+  const attr=o.geometry?.attributes?.color
+  if(!attr)return
+  const c=new T.Color(color)
+  for(let i=0;i<attr.count;i++)if([blue,0x009987,0x9334e8].includes(new T.Color(attr.getX(i),attr.getY(i),attr.getZ(i)).getHex()))attr.setXYZ(i,c.r,c.g,c.b)
+  attr.needsUpdate=true
+ })
+}
+function saveCareer(){try{localStorage.setItem('superOverCareer',JSON.stringify(career))}catch{}}
+function recordMatch(){
+ const win=runs>opponent
+ career.games++;career.wins+=+win;career.streak=win?career.streak+1:0
+ if(gameType!=='bowl'){career.runs+=runs;career.best=Math.max(career.best,runs)}
+ if(gameType!=='bat'){
+  career.wickets+=aiWickets;career.conceded+=opponent
+  career.bowled+=aiLog.filter(o=>!o.extra).length;career.dots+=aiLog.filter(o=>o.result===0).length
+ }
+ if(gameType!=='bowl'){
+  career.faced+=balls.length;career.sixes+=balls.filter(v=>v===6).length;career.fours+=balls.filter(v=>v===4).length
+ }
+ career.xp+=win?50:20
+ const award=(ok,name)=>{if(ok&&!career.badges.includes(name))career.badges.push(name)}
+ award(win,'First win');award(career.streak>=10,'Unstoppable')
+ award(gameType!=='bowl'&&runs===36,'Maximum Damage')
+ award(aiLog.some((s,i)=>s.result==='W'&&aiLog[i-1]?.result==='W'),'Two in Two')
+ award(aiLog.length&&opponent===0,'The Wall')
+ award(aiLog.length&&win&&!target&&runs<=5,'Ice Cold')
+ award(win&&target&&balls.length===6,'Clutch Master')
+ award(aiLog.filter(v=>!v.extra&&v.depth>0&&v.depth<2).length===6,'Yorker King')
+ saveCareer()
+}
+function awards(){
+ const best=lineup.map(p=>[p.name,innings.filter(v=>v.player===p).reduce((n,v)=>n+(+v.result||0),0)])
+ const top=best.concat(squad.map(p=>[p.name,p.score])).sort((a,b)=>b[1]-a[1])[0]
+ return (top?.[1]?'Top bat '+top.join(' · ')+' · ':'')+'+'+(runs>opponent?50:20)+' XP'
+}
+el('home').onclick=mainMenu
+function launchMode(type){
+ closeHub();clearEnding();chooseGround();gameType=type;round=1;tied=false;aiLog=[];squad=[];specialOut=''
+ if(type==='full'||type==='legacy')return restart()
+ if(type==='bat')return begin(1,false)
+ if(type==='nets'||type==='drill')return launchMode('practice')
+ if(type==='practice'){
+  panel('PRACTICE','Choose a drill','<p>Train without a target or a wicket limit. Use Menu to finish.</p>'+selectBox('netLength','Batting delivery',['Mixed lengths','Yorker','Full','Good length','Bouncer']),[
+   ['Batting',()=>{netLength=el('netLength').selectedIndex-1;practiceBalls=0;gameType='nets';closeHub();begin(1,true)},true],
+   ['Bowling',()=>{gameType='drill';closeHub();startBowling(null)}],['Menu',mainMenu]])
+  return
+ }
+ runs=simulate();balls=aiBalls.slice();wickets=aiWickets;innings=[];lineup=[]
+ startBowling(runs+1)
+}
+function startRound(n,first){
+ round=n;tied=false;clearEnding();modal.close();toss.close();aiLog=[];squad=[];specialOut=''
+ if(gameType!=='full'||first)return begin(n,first)
+ runs=wickets=0;balls=[];innings=[];lineup=[]
+ startBowling(null)
+}
+function interval(who,total,out,seq,next){
+ state='interval'
+ panel('INNINGS BREAK',who+' · '+total+'/'+out,'<div class="series">'+seq.map(v=>'<b>'+v+'</b>').join('')+'</div><p class="scoreLine">'+(who==='You'?'Defend '+total+' runs':'Chase '+(total+1)+' runs')+'</p><p>Six legal deliveries · Two wickets</p>',[[who==='You'?'Choose bowler':'Start chase',()=>{closeHub();next()},true],['Menu',mainMenu]])
+}
+const names=['Aarav Sharma','Kabir Singh','Rohan Patel','Ashwin Rao','David Cole','Sam Miles','Rehan Ali','Tom Grey','Arun Nair','Eli Brooks','Dev Shah','Leo Ward','Ayaan Khan','Jay Desai','Ravi Sen','James Fox','Neil Das','Liam Reed','Karan Roy','Tariq Ahmed','Adam Lee','Adil Mir','Will King','Kunal Jain']
+const roles=['Power hitter','Finisher','Technician','Spin specialist','Pace specialist','Unorthodox','Stroke maker']
+function roster(){
+ const pool=names.map((name,i)=>({...batter(name,0,i%3===1||i%7===2),role:roles[i%7],power:70+i*11%25,pace:i%7===4?96:64+i*13%29,spin:i%7===3?96:62+i*7%31,form:Math.floor(Math.random()*3)-1,zone:[-1,1,.25,-1.6,1.4,2.3,-.55][i%7],score:0,faced:0,confidence:0}))
+ return [0,1,2].map(i=>({...pool.splice(Math.floor(Math.random()*pool.length),1)[0],number:i}))
+}
+function scouting(p){
+ return '<p><b>'+p.name+'</b> · '+(p.hand===1?'LHB':'RHB')+' · '+p.role+' · '+['Cold','Steady','In form'][p.form+1]+'<br>Power '+p.power+' · Pace '+p.pace+' · Spin '+p.spin+' · Favors '+(Math.abs(p.zone)<.5?'straight':p.zone>0?'leg side':'off side')+'<br>Try '+(p.spin<p.pace?'spin and changes of flight':'pace and wide yorkers')+'.</p>'
+}
+function scoutWheel(player){
+ const a=player.zone*rigSide(),p=(t,r)=>[50+r*Math.sin(t),40+r*Math.cos(t)].join(' ')
+ const paths=aiLog.filter(o=>o.point&&o.batter===player.name).map(o=>'<path stroke="#fff" stroke-width="1.3" d="M50 40 L'+(50+o.point.x)+' '+(40+o.point.y)+'"/>').join('')
+ return '<svg style="max-height:25vh" viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="#147044" stroke="#ddd"/><path fill="#dafe4190" d="M50 40 L'+p(a-.32,boundary(a-.32))+' A43 43 0 0 0 '+p(a+.32,boundary(a+.32))+'Z"/>'+paths+'<circle cx="50" cy="40" r="2" fill="#fff"/></svg><p>Lime · preferred zone &nbsp; White · shots played</p>'
+}
+function startBowling(chase){
+ document.body.className='menu';state='selection';freeHit=false;opponent=aiWickets=0;aiBalls=[];aiLog=[]
+ defence=chase;target=null;specialOut=''
+ squad=roster();striker=squad[0];partner=squad[1];reserve=squad[2]
+ session={arm:0,kind:0,cap:1,preset:0,changes:0,custom:null,spin:0}
+ const drill=gameType==='drill'
+ panel(el('venueName').textContent+' · '+(drill?'PRACTICE':chase?'DEFEND '+(chase-1):'FIRST INNINGS'),drill?'Target practice':'Opposition lineup',drill?'<p>Hit the stumps. Test a new release or switch bowlers at any time.</p>':squad.map(scouting).join(''),[['Choose bowler',chooseBowler,true],['Menu',mainMenu]])
+}
+function chooseBowler(){
+ const drill=gameType==='drill'
+ panel('TEAM SETUP','Choose your bowler',selectBox('profile','Bowler preset',['Express right','Left-arm quick','Swing specialist','Left-arm medium','Off-spinner','Leg-spinner','Left-arm orthodox','Left-arm wrist spin','Advanced · Custom'])+
+ '<div class="cards" id="customKit">'+selectBox('customArm','Bowling arm',['Right','Left'])+selectBox('customStyle','Style',['Fast','Medium','Finger spin','Wrist spin'])+'</div>'+
+ (drill?'':selectBox('captain','Captaincy',['Aggressive · Adapt every ball','Balanced · Two field changes','Advanced · Manual field'])+'<p>Initial placement and mirroring for a new hand are free.</p>'),[['Continue',()=>{
+ const i=el('profile').selectedIndex,custom=i===8
+ session.arm=custom?el('customArm').selectedIndex:+[1,3,6,7].includes(i)
+ const k=custom?el('customStyle').selectedIndex:[0,0,1,1,2,3,2,3][i]
+ session.kind=Math.min(k,2);session.spin=+(k===3);session.cap=drill?2:el('captain').selectedIndex;session.preset=session.cap===0?1:0
+ closeHub();bowling=makeBowling();bowling.start()
+ },true],['Menu',mainMenu]])
+ el('customKit').hidden=true
+ el('profile').onchange=()=>el('customKit').hidden=el('profile').selectedIndex!==8
+}
+function endBowling(){
+ bowling.destroy();specialOut='';state='end'
+ if(!defence)return interval('AI',opponent,aiWickets,aiBalls,()=>begin(round,false,opponent))
+ if(gameType==='bowl'){
+  tied=runs===opponent
+  if(!tied)recordMatch()
+  ending()
+  panel('BOWLING CHALLENGE',tied?'Scores level':runs>opponent?'You win!':'You lose','<p class="scoreLine">You '+runs+'/'+wickets+' · AI '+opponent+'/'+aiWickets+'</p><div class="series">'+aiBalls.map(v=>'<b>'+v+'</b>').join('')+'</div><p>'+(tied?'Level scores':awards())+'</p>'+squad.map(p=>'<p>'+p.name+' · '+p.score+' ('+p.faced+')</p>').join(''),[['Play again',()=>launchMode('bowl'),true],['Menu',mainMenu]])
+ }else popup(true)
+}
+// Captain board in metres from the striker. Mirror only at the display boundary.
+const presetNames=['Balanced','Aggressive','Boundary defence','Yorker defence','Short-ball trap','Off-side heavy','Leg-side heavy','Restrict singles']
+const slots=[[-33,-5],[-36,15],[-21,42],[16,46],[36,16],[30,-13],[-10,-24],[11,-24],[-4,-5],[-15,-2],[-16,9],[-13,21],[-6,17],[7,19],[15,13],[16,2],[10,-6],[0,46],[-22,4],[22,11]]
+const presetSlots=[[0,2,3,4,9,10,13,15,16],[8,9,10,12,13,15,2,4,5],[0,1,2,3,4,9,10,15,16],[1,2,17,3,4,9,10,14,16],[0,1,4,5,7,9,10,12,14],[0,1,2,6,3,9,10,14,15],[2,3,4,5,7,9,10,11,14],[0,4,9,10,11,12,13,14,15]]
+const preset=i=>presetSlots[i].map(k=>slots[k].slice())
+const deep=([x,y])=>Math.hypot(x,Math.max(0,-y,y-20))>27.432
+function limits(points){
+ const out=points.filter(deep).length,leg=points.filter(([x])=>x>0).length,behind=points.filter(([x,y])=>x>0&&y<=1.22).length
+ const clash=points.some(([x,y],i)=>Math.hypot(x,y-10)>42||Math.abs(x)<1.6&&y>-5&&y<22||points.slice(i+1).some(([a,b])=>Math.hypot(a-x,b-y)<2))
+ return {valid:out<=5&&leg<=5&&behind<=2&&!clash,label:'Outside '+out+'/5 · Leg '+leg+'/5 · Behind '+behind+'/2'+(clash?' · Move clear of pitch, rope and other fielders':'')}
+}
+function installField(){
+ const pts=session.custom||preset(session.preset)
+ field=[[-1,20],...pts.map(([x,y])=>[x*rigSide(),y]),[0,-4]].map(([x,y],i)=>{
+  const obj=fieldPlayers[i]
+  if(i){obj.position.set(-x,0,-y);faceStriker(obj)}
+  return {x,y,obj}
+ })
+}
+function captainBoard(){
+ const advanced=session.cap===2,locked=session.cap===1&&session.changes>=2
+ let points=(session.custom||preset(session.preset)).map(p=>p.slice()),picked=session.preset,id=null,drag=null
+ const before=JSON.stringify(points),history=[],redo=[]
+ panel('CAPTAIN · '+(striker.hand===1?'LEFT':'RIGHT')+' HAND',locked?'Field locked':'Set your field','<div class="boardGrid"><svg id="captainMap" viewBox="-45 -35 90 90"></svg><div>'+selectBox('formation','Preset',presetNames,picked)+'<p id="restriction"></p><p>'+(advanced?'Drag a number or tap it and then tap grass.':session.cap===1?(2-session.changes)+' changes left. Initial setup is free.':'Adapts before each delivery. Override any suggestion.')+'</p>'+(advanced?'<div class="actions"><button id="undoF">Undo</button><button id="redoF">Redo</button><button id="saveF">Save</button><button id="loadF">Load</button></div>':'')+'</div></div>',[['Apply field',()=>{
+ if(locked||!limits(points).valid)return
+ if(aiLog.length&&before!==JSON.stringify(points))session.changes++
+ session.preset=picked;session.custom=points;installField();closeHub()
+ },true],['Back',closeHub]])
+ const svg=el('captainMap'),sel=el('formation'),apply=hub.querySelector('[data-do="0"]')
+ sel.disabled=locked
+ function draw(){
+  const l=limits(points)
+  apply.disabled=locked||!l.valid
+  el('restriction').textContent=l.label;el('restriction').className=l.valid?'':'invalid'
+  svg.innerHTML='<circle cy="10" r="43" fill="#176a47" stroke="white" stroke-width=".6"/><rect x="-27.432" y="-27.432" width="54.864" height="74.864" rx="27.432" fill="#ffffff0e" stroke="#fffd" stroke-dasharray="1 1" stroke-width=".5"/><path d="M0 0V20" stroke="#deb47a" stroke-width="3"/><circle r="1.7" fill="#56baff"/><circle cy="-4" r="1.2" fill="white"/><circle cy="20" r="1.2" fill="white"/>'+points.map(([x,y],i)=>'<g transform="translate('+x*rigSide()+' '+y+')"><circle r="3.2" fill="'+(id===i?'#fff':deep([x,y])?'#dfff34':'#ffba42')+'"/><text y="1.3" text-anchor="middle" font-size="3.6" fill="#061632">'+(i+1)+'</text></g>').join('')
+ }
+ sel.onchange=()=>{history.push(points);redo.length=0;picked=sel.selectedIndex;points=preset(picked);draw()}
+ if(advanced){
+  function pos(e){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return [p.x*rigSide(),p.y]}
+  function move(e){points[id]=pos(e);draw()}
+  svg.onpointerdown=e=>{
+   const [x,y]=pos(e),k=points.findIndex(([a,b])=>Math.hypot(x-a,y-b)<4)
+   if(k!==-1)id=k
+   if(id===null)return
+   history.push(points.map(p=>p.slice()));redo.length=0;drag=e.pointerId;svg.setPointerCapture(drag)
+   if(k===-1)move(e);else draw()
+  }
+  svg.onpointermove=e=>{if(e.pointerId===drag)move(e)}
+  svg.onpointerup=svg.onpointercancel=()=>drag=null
+  el('saveF').onclick=()=>{
+   if(!limits(points).valid)return
+   try{localStorage.setItem('captainPreset',JSON.stringify(points));el('saveF').textContent='Saved'}catch{el('saveF').textContent='Storage off'}
+  }
+  el('loadF').onclick=()=>{
+   try{
+    const saved=JSON.parse(localStorage.getItem('captainPreset'))
+    if(saved?.length!==9||!saved.every(pair=>pair.length===2&&pair.every(Number.isFinite))||!limits(saved).valid)throw Error()
+    history.push(points);redo.length=0;points=saved;draw()
+   }catch{el('loadF').textContent='No save'}
+  }
+  el('undoF').onclick=()=>{if(history.length){redo.push(points);points=history.pop();draw()}}
+  el('redoF').onclick=()=>{if(redo.length){history.push(points);points=redo.pop();draw()}}
+ }
+ draw()
+}
+function aiResponse(o,k){
+ const p=striker,remaining=6-aiLog.filter(v=>!v.extra).length
+ const needed=defence?defence-opponent:remaining*2.4
+ const previous=aiLog.slice(-2)
+ const anticipated=previous.length===2&&Math.abs(previous[0].depth-previous[1].depth)<1.6
+ const bonus=anticipated?(Math.abs(previous[1].depth-o.depth)<1.5?.09:-.09):0
+ const ability=(k===2?p.spin:p.pace)/100+(p.role==='Finisher'&&remaining<=2?.045:0)
+ const tough=Math.max(0,o.speed-[141,119,88][k])*.004+(o.depth<2&&o.depth>0?.14:0)+Math.abs(o.end)*.12+Math.abs(o.bend)*.09
+ const timing=.44+ability*.51+p.form*.045+bonus+p.confidence*.03-tough+(Math.random()-.5)*.54
+ const risk=freeHit||remaining===1&&needed>=4||Math.random()<Math.min(.92,.18+needed/remaining*.12+(p.role==='Power hitter'?.14:0)-(aiWickets?.09:0))
+ let best=-Infinity
+ for(let i=0;i<24;i++){
+  const a=(i-12)*PI/12
+  const gap=Math.min(...field.slice(1,10).map(f=>Math.abs(Math.sin((Math.atan2(f.x,f.y)-a)/2))))
+  const rating=gap*2.6+Math.cos(a-p.zone*rigSide())*.21+Math.cos(a+o.end*1.6)*.3+Math.random()*.37
+  if(rating>best){best=rating;angle=a}
+ }
+ aim=Math.sin(angle);high=risk
+ const miss=timing<.49||Math.random()<(o.hit?.16:.045)
+ const contact=!miss&&Math.abs(o.end)<1
+ let path=contact?trace(angle,high,Math.max(.29,Math.min(1.18,timing*(.54+p.power/190)))):null
+ let result=contact?path.runs:o.hit?'W':0,reason=''
+ if(result==='W')reason=contact?(path.nearest?.obj===bowler?'Caught & bowled':'Caught'):'Bowled'
+ if(!contact&&o.hit&&Math.abs(o.lateral)<.24&&Math.random()<.42)reason='LBW'
+ if(!contact&&!o.hit&&k===2&&Math.random()<.28){reason='Stumped';result='W'}
+ if(!contact&&result===0&&Math.abs(o.end)<.55&&Math.random()<.19){reason='Caught behind';result='W'}
+ if(result===1&&path.d<18&&Math.random()<.12){reason='Run out';result='W'}
+ if(freeHit&&result==='W'&&reason!=='Run out'){result=0;reason=''}
+ return {result,path,reason}
+}
+function bowlReplay(o,outcome){
+ const {result,path,reason}=outcome
+ last=result;shot=path;contactMade=!!path;caught=result==='W'&&reason.startsWith('Caught')
+ specialOut=reason&&reason!=='Bowled'?reason:''
+ landing=o.end;height=o.h;hit=performance.now();state='result'
+ if(path)sample(high?'willow1':'willow2',.96)
+ else if(!reason)sample('glove',.65)
+ beginReplay()
+ banner.textContent=reason?reason.toUpperCase()+'!':banner.textContent
+ el('score').textContent=opponent+'/'+aiWickets
+ el('left').textContent=6-aiLog.filter(s=>!s.extra).length
+ el('target').textContent=defence||'–';el('goal').textContent=defence?'AI TARGET':'AI BATTING'
+ el('dots').innerHTML=aiLog.slice(-6).map(v=>'<i>'+v.result+'</i>').join('')
+}
+function makeBowling(){
+const $=id=>el('b'+id[0].toUpperCase()+id.slice(1)),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
+const drill=gameType==='drill',kind={selectedIndex:session.kind},arm={selectedIndex:session.arm}
+let bouncedAt=false,swings=0
+let approachMs=1450
+const launch=new T.Vector3(1,2,-20)
+function bowlingHand(target){
+ return bowler.arms[1].fore.localToWorld(target.set(0,-.31,-.06))
+}
+function pacePose(seconds,active){
+ const clamp=v=>Math.max(0,Math.min(1,v))
+ const ramp=(a,b)=>{const t=clamp((seconds-a)/(b-a));return t*t*(3-2*t)}
+ const approach=clamp(1+seconds*1000/approachMs)
+ const gather=ramp(-.45,-.19),plant=ramp(-.21,0),recover=ramp(.22,.68)
+ const bound=Math.sin(PI*clamp((seconds+.37)/.31))
+ const follow=ramp(0,.23)-recover
+ const step=Math.sin((seconds+approachMs/1000)*15.8)
+ const run=(active?1:0)*(1-gather)
+ const p=bowler,guideArm=p.arms[0],deliveryArm=p.arms[1]
+ p.position.set(direction*(2.5-1.25*approach+.32*follow),.19*bound+.045*run*step*step,-26+6*approach)
+ p.rotation.x=-.08*run+.1*bound-.29*follow
+ p.rotation.z=p.scale.x*(.09*bound-.12*follow)
+ faceStriker(p)
+ const legLift=gather-plant
+ p.frontLeg.rotation.x=.73*run*step+1.06*legLift+.27*(plant-recover)
+ p.backLeg.rotation.x=-.73*run*step-.48*legLift-.87*follow
+ p.frontLeg.knee.rotation.x=-.65*run*Math.max(0,-step)-.74*legLift
+ p.backLeg.knee.rotation.x=-.65*run*Math.max(0,step)-.88*follow
+ guideArm.rotation.x=.18-.62*run*step+2.52*(gather-plant)-.62*follow
+ guideArm.fore.rotation.x=.13+.84*run+.5*follow
+ deliveryArm.rotation.x=.18+.62*run*step-1.36*gather-2.06*plant-2.25*ramp(0,.24)-.6131853*recover
+ deliveryArm.rotation.z=.09+.22*legLift-.46*follow
+ deliveryArm.fore.rotation.x=.1*(1-gather)+.82*run+.46*follow+.1*recover
+}
+
+const marks=[0xddff39,0xff5341].map(color=>{
+ const m=new T.Mesh(new T.RingGeometry(.32,.43,48),new T.MeshBasicMaterial({color,side:T.DoubleSide}))
+ m.rotation.x=-PI/2;S.add(m);return m
+})
+const trail=Array.from({length:12},(_,i)=>box(S,0xffdddd,0,0,0,.05-i*.003,.05-i*.003,.05-i*.003,orb))
+const guide=Array.from({length:12},()=>box(S,0xfffce6,0,0,0,.045,.045,.045,orb))
+function predict(){
+ const previous=shot
+ shot=calculate(goal??0, .68,0,0)
+ guide.forEach((dot,i)=>dot.position.copy(position(1-d/20.65*(11-i)/12)))
+ shot=previous
+}
+const mode=$('mode'),side=$('side'),variation=$('variation'),go=$('go')
+let direction=1,phase='aim',x=0,d=5,log=[],startTime,goal,width,gesture,aimID,shot,releaseTime,progress=0
+const style=()=>kind.selectedIndex
+const levels=[[124,155],[100,134],[68,99]]
+const choices=[['Stock','Inswing','Outswing','Slower ball','Cross seam','Knuckleball'],['Stock','Inswing','Outswing','Slower ball','Off cutter','Leg cutter'],['Off break','Leg break','Arm ball','Googly','Top spin','Faster one']]
+function options(){
+ variation.innerHTML=choices[style()].map(v=>'<option>'+v+'</option>').join('')
+ variation.selectedIndex=session.kind===2?session.spin:0
+ prepare()
+}
+function lengthName(v){return v<=0?'Full toss':v<2?'Yorker':v<4?'Full':v<7?'Good length':v<9?'Short':'Bouncer'}
+function target(){
+ predict()
+ marks[0].position.set(x,.042,.65-d)
+ $('aim').textContent=lengthName(d)
+ $('details').textContent=['Right','Left'][session.arm]+' arm '+['fast','medium','spin'][session.kind]+' · '+d.toFixed(1)+' m from stumps · '+(Math.abs(x)<.09?'Middle':Math.abs(x).toFixed(2)+' m '+(x>0?'left':'right'))
+}
+
+function stats(){
+ const count=log.filter(v=>!v.extra).length
+ $('score').innerHTML=drill?log.length+' deliveries · '+log.filter(v=>v.hit).length+' hits':
+  '<b>AI '+opponent+'/'+aiWickets+'</b> · '+(6-count)+' left'+(defence?' · Need '+Math.max(0,defence-opponent):' · Setting target')+(freeHit?' · FREE HIT':'')
+ return count
+}
+function lineupForBall(){
+ setLineup();man.position.set(guardX(),0,0);man.visible=!drill
+ if(!drill){installField();field[0].x=-direction*1.25}
+ else fieldPlayers.slice(1).forEach(p=>p.visible=false)
+}
+function prepare(){
+ phase='aim';gesture=null;aimID=null;goal=.75;width=.06
+ direction=(arm.selectedIndex?-1:1)*(side.selectedIndex?-1:1)
+ // The unmirrored delivery arm is on the right when seen from behind.
+ bowler.scale.x=arm.selectedIndex?-1:1
+ bowler.number.scale.x=bowler.scale.x
+ lineupForBall()
+ pacePose(0,true);bowlingHand(launch)
+ document.body.className='bowling';state='bowl';marks[0].visible=true;ball.visible=true
+ $('field').hidden=$('intel').hidden=drill
+ $('field').textContent='Field · '+(session.cap===1?2-session.changes+' left':session.cap===0?'Auto':'Manual')
+ $('intel').textContent='Batter info'
+ $('menu').textContent=drill?'☰ Drills':'☰ Menu'
+ $('sound').textContent=muted?'Unmute':'Sound'
+ $('who').textContent=drill?'TARGET PRACTICE':striker.name+' · '+(striker.hand===1?'LHB':'RHB')
+
+ $('setup').hidden=false;$('speed').hidden=mode.selectedIndex!==0
+ $('bar').hidden=true
+ $('read').hidden=false;marks[1].visible=false
+ wickets3D.forEach(w=>w.rotation.x=0)
+ go.textContent=mode.selectedIndex===1?'HOLD':'BOWL'
+ $('tip').textContent='Drag to aim · Dots show ideal bounce. '+['Tap Bowl, then release with a second tap in green.','Hold the button to build speed. Let go in green.','Tap Bowl, then swipe up and lift in green. Curve for swing.'][mode.selectedIndex]
+ target();stats()
+}
+function aim(e){
+ const ray=new T.Raycaster()
+ ray.setFromCamera(new T.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),C)
+ const p=ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-.04),new T.Vector3())
+ if(!p)return
+ x=clamp(p.x,-1.6,1.6);d=clamp(.65-p.z,.35,11);target()
+}
+function beginRun(now){
+ unlock();bouncedAt=false;swings=-1;phase='run';aimID=null;startTime=now;goal=.68+Math.random()*.15
+ approachMs=goal*1950
+ width=mode.selectedIndex===1?.07-(goal-.68)*.19:.065
+ $('setup').hidden=$('read').hidden=true;$('bar').hidden=false
+ $('zone').style.left=(goal-width)*100+'%';$('zone').style.width=width*200+'%'
+ $('pin').style.left='0%'
+ go.textContent=['RELEASE','LET GO','SWIPE ↑'][mode.selectedIndex]
+ $('tip').textContent=['Tap anywhere in green','Release in green · higher power needs more accuracy','Swipe up anywhere · lift in green · faster means more pace'][mode.selectedIndex]
+}
+function calculate(t,power,drift,curve){
+ const k=style(),v=variation.selectedIndex,hand=arm.selectedIndex?-1:1
+ const err=clamp((t-goal)/width,-6,6)
+ const speed=Math.round(levels[k][0]+power*(levels[k][1]-levels[k][0])+(k===2?(v===5?8:0):[0,0,0,-17,-6,-10][v]))
+ const bend=(k===2?0:[0,.36,-.36,0,0,0][v])*hand+curve*.46
+ const turn=(k===2?[.17,-.17,0,.15,0,0][v]:k===1?[0,0,0,0,.085,-.085][v]:[0,0,0,0,.055,-.04][v])*hand
+ const depth=clamp(d+err*.92,-3,14),lateral=x+drift+err*.105*direction
+ const end=lateral+Math.max(0,depth)*(turn+(lateral-launch.x+bend)/(20.65-depth))
+ const h=depth>0?.023+depth*(k===2?.21:.164)-depth*depth*(k===2?.011:.003):.08-depth*.38
+ const extra=power>.97&&err>1.25||depth<0&&h>1.03||h>2.08?'No-ball':Math.abs(end)>1.03?'Wide':''
+ const hit=!extra&&Math.abs(end)<.19&&h<.84
+ return {speed,bend,depth,lateral,end,h,extra,hit,err,offset:Math.hypot(depth-d,lateral-x)}
+}
+function release(now,drift=0,curve=0,pace){
+ if(phase!=='run')return
+ const t=(now-startTime)/1950
+ const power=pace??(mode.selectedIndex===1?clamp(t/.87):[.68,1,.15][$('speed').selectedIndex])
+ pacePose(0,true);bowlingHand(launch)
+ shot=calculate(t,power,drift,curve)
+ phase='flight';releaseTime=now;gesture=null
+ $('bar').hidden=true;go.textContent=shot.speed+' km/h';$('tip').textContent=variation.value+' · '+lengthName(shot.depth)
+}
+function position(u){
+ const {depth,lateral,end,h,bend}=shot
+ const f=clamp(1-depth/20.65,.1,1),s=Math.min(1,u/f),r=clamp((u-f)/(1-f||1))
+ const px=launch.x+(lateral-launch.x)*s-bend*s*(1-s)+(end-lateral)*r
+ const py=launch.y*(1-s)+(depth<=0?h:.09)*s+.86*s*(1-s)+r*(h-.09)+depth*.035*r*(1-r)
+ return new T.Vector3(px,Math.max(.09,py),launch.z+(.65-launch.z)*u)
+}
+
+function finish(){
+ phase='review'
+ const o=shot
+ if(drill||o.extra){
+  if(!drill){
+   o.result=o.extra==='Wide'?'Wd':'Nb';opponent++;aiBalls.push(o.result)
+   if(o.extra==='No-ball')freeHit=true
+  }
+  log.push(o);stats()
+  if(!drill&&defence&&opponent>=defence)return endBowling()
+  review(o.extra||(o.hit?'Bowled!':'Missed stumps'))
+  if(o.hit)sample('stumps')
+  return
+ }
+ const outcome=aiResponse(o,style())
+ if(['LBW','Caught behind'].includes(outcome.reason)){
+  phase='appeal'
+  let done=false
+  const decide=appeal=>{
+   if(done)return
+   done=true;clearTimeout(timer);closeHub()
+   if(!appeal){outcome.result=0;outcome.reason=''}
+   settle(o,outcome)
+  }
+  const timer=setTimeout(()=>decide(false),3500)
+  panel('UMPIRE','Appeal?','<p>'+ (outcome.reason==='LBW'?'Struck on the pad.':'A sound as the ball passed the bat.')+' Appeal within 3.5 seconds.</p>',[['Howzat!',()=>decide(true),true],['Leave it',()=>decide(false)]])
+ }else settle(o,outcome)
+}
+function settle(o,outcome){
+ o.result=outcome.result;o.reason=outcome.reason;o.batter=striker.name;o.point=outcome.path?{x:outcome.path.x,y:outcome.path.y}:null
+ log.push(o);aiBalls.push(o.result);freeHit=false
+ striker.faced++
+ if(o.result==='W')aiWickets++
+ else{opponent+=o.result;striker.score+=o.result}
+ striker.confidence=clamp(striker.confidence+(o.result>=4?1:-.35),-2,2)
+ for(const obj of [...marks,...guide,...trail])obj.visible=false
+ phase='replay'
+ el('defend').hidden=true
+ bowlReplay(o,outcome)
+}
+function review(title){
+ phase='review';state='bowl';document.body.className='bowling';el('defend').hidden=false
+ $('read').hidden=false;$('aim').textContent=title
+ $('details').textContent=shot.speed+' km/h · '+lengthName(shot.depth)+' · '+(Math.abs(shot.err)<=1?'On time':shot.err<0?'Early':'Late')+' · '+shot.offset.toFixed(2)+' m off target'
+ $('tip').textContent=(shot.extra?'Extra · Re-bowl':'Lime = aim · Coral = bounce')+' · '+variation.value
+ go.textContent='NEXT';marks[0].visible=true;stats()
+}
+function after(){
+ const o=shot
+ if(stats()===6||aiWickets===2||defence&&opponent>=defence)return endBowling()
+ changeEnds()
+ if(session.cap===0){
+  session.custom=null
+  session.preset=o.result==='W'?1:o.result>=4?2:defence&&defence-opponent<=2?7:[1,3,4,5][log.length%4]
+ }
+ review(o.reason|| (o.result?o.result+' runs':'Dot ball'))
+}
+variation.onchange=target
+for(const item of [side,mode])item.onchange=prepare
+window.onpointerdown=e=>{
+ if(state!=='bowl'||hub.open||!e.isPrimary||e.target.closest('select,#bMenu,#bField,#bIntel,#bSound'))return
+ const now=performance.now()
+ if(phase==='aim'){
+  if(e.target===go){
+   go.setPointerCapture(e.pointerId)
+   beginRun(now)
+   if(mode.selectedIndex===1)gesture={id:e.pointerId}
+  }else if(e.target===R.domElement){aimID=e.pointerId;aim(e)}
+ }else if(phase==='run'){
+  if(mode.selectedIndex===0)release(now)
+  if(mode.selectedIndex===2){
+   e.target.setPointerCapture(e.pointerId)
+   gesture={id:e.pointerId,x:e.clientX,y:e.clientY,at:now,path:[]}
+  }
+ }else if(phase==='review'&&e.target===go){
+  prepare()
+ }
+}
+window.onpointermove=e=>{
+ if(hub.open)return
+ if(aimID===e.pointerId)aim(e)
+ if(gesture?.id===e.pointerId&&gesture.path)gesture.path.push([e.clientX,e.clientY])
+}
+window.onpointerup=e=>{
+ if(e.pointerId===aimID)aimID=null
+ if(phase!=='run'||gesture?.id!==e.pointerId)return
+ const g=gesture,now=performance.now();gesture=null
+ if(!g.path)return release(now)
+ const dy=g.y-e.clientY,dx=e.clientX-g.x
+ if(dy<12){$('tip').textContent='Swipe upwards to release';return}
+ let curve=0
+ for(const [px,py] of g.path){
+  const delta=(px-g.x-dx*(g.y-py)/dy)/dy
+  if(Math.abs(delta)>Math.abs(curve))curve=delta
+ }
+ release(now,-clamp(dx/dy,-1,1)*.75,clamp(curve*4,-1,1),clamp(dy/Math.max(60,now-g.at)/1.2))
+}
+window.onpointercancel=()=>{if(phase==='run')prepare();aimID=null}
+document.onvisibilitychange=()=>{if(document.hidden&&phase==='run')prepare()}
+function tick(now){
+ const t=(now-startTime)/1950
+ if(phase==='run'){
+  $('pin').style.left=clamp(t)*100+'%'
+  if(mode.selectedIndex===1)go.textContent=Math.round(clamp(t/.87)*100)+'%'
+  if(t>=1){
+   prepare();$('tip').textContent='No release · Try again. '+$('tip').textContent
+  }
+ }
+ const elapsed=(now-releaseTime)/1000
+ const u=shot?clamp(elapsed*shot.speed/156):0
+ if(phase==='flight'&&!bouncedAt&&shot.depth>0&&u>=1-shot.depth/20.65){bouncedAt=true;sample('bounce1',.65)}
+ if(phase==='run'&&Math.floor(t*10)>swings){swings++;sample('step1',.19)}
+ if(phase==='flight'&&u>=1){finish();return}
+ if(!drill){
+  battingPose(now,phase==='flight'?u:0,phase==='flight'?clamp((u-.82)*4):0,0)
+  for(const f of fieldPlayers)if(f!==bowler)faceStriker(f)
+ }
+ progress=phase==='aim'?0:phase==='run'?clamp(t/goal):1
+ const k=progress*progress*(3-2*progress)
+ const follow=phase==='flight'||phase==='review'?u:0
+ C.position.set(0,12-7.8*k,-32-5*k+14*follow)
+ C.fov=(C.aspect<1?35:30)-k*10
+ C.lookAt(0,.3+1.35*k-1.25*follow,-9.5+2.5*k+5*follow)
+ C.updateProjectionMatrix();C.updateMatrixWorld()
+ pacePose(phase==='aim'?-2:phase==='run'?Math.min(0,(t-goal)*1.95):elapsed,phase!=='aim')
+ for(const dot of guide)dot.visible=phase==='aim'
+ const moving=phase==='flight'||phase==='review'
+ if(moving)ball.position.copy(position(u));else bowlingHand(ball.position)
+ shade.position.set(ball.position.x,.04,ball.position.z);shade.visible=moving
+ marks[1].visible=moving&&shot.depth>0&&u>=1-shot.depth/20.65
+ if(marks[1].visible)marks[1].position.set(shot.lateral,.05,.65-shot.depth)
+ trail.forEach((o,i)=>{o.visible=moving&&u>(i+1)*.013;if(o.visible)o.position.copy(position(u-(i+1)*.013))})
+ if(phase==='review'&&drill&&shot.hit)wickets3D.forEach((w,i)=>w.rotation.x=clamp((elapsed-156/shot.speed)*5)*(1.3+i*.09))
+
+ R.render(S,C)
+}
+
+function destroy(){
+ for(const o of [...marks,...guide,...trail]){S.remove(o);o.material.dispose()}
+ marks.forEach(m=>m.geometry.dispose())
+ ball.visible=shade.visible=false;man.visible=true
+ fieldPlayers.forEach(p=>p.visible=true)
+ bowler.scale.x=bowler.number.scale.x=1
+ wickets3D.forEach(w=>w.rotation.x=0)
+ window.onpointerdown=window.onpointerup=window.onpointermove=window.onpointercancel=document.onvisibilitychange=null
+ el('defend').hidden=true;document.body.className='waiting'
+ bowling=null;resize()
+}
+function startLab(){
+ el('defend').hidden=false;ring.visible=false;guides.forEach(g=>g.visible=false)
+ log=aiLog;crease=0;backFoot=false;options()
+ $('field').onclick=captainBoard
+ $('intel').onclick=()=>panel('SCOUTING','At the crease',scouting(striker)+scoutWheel(striker)+'<p>'+striker.score+' from '+striker.faced+' balls · '+(striker.confidence>0?'Confident':'Settling in')+'</p><p>Non-striker · '+partner.name+'</p><p>Bowler · '+(arm.selectedIndex?'Left':'Right')+' arm '+['fast','medium','spin'][style()]+'</p>',[['Back',closeHub,true]])
+ $('sound').onclick=()=>{el('sound').onclick();$('sound').textContent=muted?'Unmute':'Sound'}
+ $('menu').onclick=()=>{
+  if(phase==='run'||phase==='flight')return
+  panel('BOWLING',drill?'Practice':'Match paused','<p>'+log.length+' deliveries · '+(log.length?(log.reduce((n,o)=>n+o.offset,0)/log.length).toFixed(2):0)+' m average error</p>',[['Resume',closeHub,true],...(drill?[['New bowler',()=>{destroy();aiLog=[];chooseBowler()}]]:[]),['Quit to menu',mainMenu]])
+ }
+}
+return {tick,after,destroy,start:startLab}
+}
+
+// Ground, light and weather are held constant across both innings.
+const grounds=['Random venue','Metro Arena','Heritage Oval','Coastal Park']
+const lights=['Random light','Day','Sunset','Floodlights']
+let groundChoice=0,lightChoice=0,currentVenue=1
+function groundMenu(){
+ panel('VENUES','Match atmosphere',selectBox('pickGround','Stadium',grounds,groundChoice)+selectBox('pickLight','Lighting',lights,lightChoice)+'<p>Clouds vary with each match. Every ground has the same boundary and neutral pitch.</p>',[['Apply',()=>{groundChoice=el('pickGround').selectedIndex;lightChoice=el('pickLight').selectedIndex;mainMenu()},true],['Cancel',mainMenu]])
+}
+const scenery=[null,group(S),group(S),group(S)]
+const skyUniforms={zenith:{value:new T.Color()},horizon:{value:new T.Color()}}
+const skyDome=new T.Mesh(new T.SphereGeometry(115,32,20),new T.ShaderMaterial({
+ side:T.BackSide,depthWrite:false,uniforms:skyUniforms,
+ vertexShader:'varying float v; void main(){v=position.y/115.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying float v; uniform vec3 zenith,horizon; void main(){gl_FragColor=vec4(mix(horizon,zenith,smoothstep(-.04,.41,v)),1.);\n#include <colorspace_fragment>\n}'
+}))
+skyDome.renderOrder=-10;S.add(skyDome)
+const skyClouds=[],cloudShape=new T.DodecahedronGeometry(1,0)
+const cloudMat=new T.MeshStandardMaterial({flatShading:true,fog:false})
+for(let i=0;i<16;i++){
+ const g=group(S)
+ skyClouds.push(g)
+ for(let j=-2;j<=2;j++){
+  const puff=new T.Mesh(cloudShape,cloudMat)
+  puff.scale.set(4,1.8+(2-Math.abs(j))*.9,3)
+  puff.position.set(j*3,.65*Math.cos(j*3),0)
+  g.add(puff)
+ }
+}
+function buildGrounds(){
+ const metro=scenery[1],oval=scenery[2],coast=scenery[3]
+ rigid(metro,part=>{
+  for(let i=-12;i<=12;i++){
+   const h=10+Math.random()*16
+   part(0x35496b,i*5,h/2,62,4.4,h,5)
+   for(let j=10;j<h;j+=2)part(j%4?0xffcd70:0xa2dcff,i*5,j,59.4,3,.4,.2)
+  }
+ })
+ rigid(oval,(part,taper)=>{
+  part(0xffe2aa,0,6,44,27,12,8)
+  for(let i=-12;i<=12;i+=3){
+   part(0x583227,i,7.5,39.9,.32,9,.3)
+   part(0x133557,i+1.2,8,39.8,1.4,3,.2)
+  }
+  part(0x743930,0,11,39.6,28,.4,.4)
+  for(const sign of [-1,1])part(0xbd442b,sign*7,14,43,15.6,.65,11,cube,-sign*.32)
+  part(white,0,12,39.2,1.55,1.55,.18,orb)
+  part(navy,0,12.5,39,.15,1,.08);part(navy,.4,12,39,.9,.14,.08)
+  for(const sign of [-1,1])for(let j=0;j<10;j++){
+   const x=sign*(16+3*j)
+   part(0x23653b,x,9+Math.random()*4,46,5,6,4,cloudShape)
+  }
+ })
+ rigid(coast,part=>{
+  part(0x1d9dbb,0,1.1,60,95,.8,24)
+  for(let i=-4;i<=4;i++)if(Math.abs(i)>1)part(0x567b91,i*13,2,68,12,12+Math.random()*9,9,cloudShape)
+  for(let i of [-21,-14,-8,10,16,23]){
+   const h=9+Math.random()*5
+   part(0x996c39,i,h/2,42,.55,h,.55)
+   for(let j=-2;j<=2;j++)part(0x197744,i+j,h-.4,42,3.3,.65,1.6,cloudShape,-.44*j)
+  }
+ })
+}
+buildGrounds()
+function chooseGround(){
+ const venue=groundChoice||1+Math.floor(Math.random()*3)
+ currentVenue=venue
+ const lighting=lightChoice||1+Math.floor(Math.random()*3)
+ scenery.forEach((g,i)=>{if(g)g.visible=i===venue})
+ terraces.forEach((g,i)=>g.scale.y=venue===1?1:Math.min(i,32-i)<=3?.16:.68)
+ // Lower the far crowd with the grandstand roof.
+ crowd.visible=venue===1
+ skyUniforms.zenith.value.set([0,0x2785df,0x6447ac,0x051033][lighting])
+ skyUniforms.horizon.value.set([0,0xbce9fb,0xff9760,0x375386][lighting])
+ cloudMat.color.set([0,0xf8fcff,0xffb693,0x44548c][lighting])
+ S.fog.color.copy(skyUniforms.horizon.value)
+ sun.color.set([0,0xfff3df,0xffc595,0xcce2ff][lighting])
+ sun.intensity=[0,2,1.8,1.5][lighting]
+ for(let i=0;i<skyClouds.length;i++){
+  const c=skyClouds[i],a=(i+Math.random())*PI/8
+  c.position.set(68*Math.sin(a),10+Math.random()*14,68*Math.cos(a)-10)
+  c.userData.origin=c.position.x;c.rotation.y=a;c.scale.setScalar(.6+Math.random()*.85)
+ }
+ el('venueName').textContent=grounds[venue]+' · '+lights[lighting]
+}
+function driftSky(now){
+ if(!reduced?.matches)for(const c of skyClouds)c.rotation.z=.025*Math.sin(now*.0001+c.id)
+ skyClouds.forEach((c,i)=>{if(!reduced?.matches)c.position.x=c.userData.origin+6*Math.sin(now*.00013+i)})
+}
+chooseGround()
+if(career.kit)applyKit()

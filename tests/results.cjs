@@ -7,6 +7,7 @@ global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.w
 eval(require('fs').readFileSync('game.js','utf8')+`
 function check(v){if(!v)throw Error(state+' '+last)}
 el("letsPlay").onclick()
+closeHub();gameType="legacy"
 begin(1,false)
 check(introStart!==null);frame(introStart+1200);frame(introStart+3500);frame(introStart+4100);check(introStart===null);let testPlan=plan,testTarget=target;el("tv").onclick();check(!broadcast&&plan===testPlan&&target===testTarget);el("tv").onclick();check(broadcast);exitOpening()
 for(let w of [390,844,1440])for(let result of [0,1,2,3,4,6,'caught','bowled','miss'])for(let tap of [true,false]){

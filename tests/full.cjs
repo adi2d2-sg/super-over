@@ -1,0 +1,73 @@
+process.chdir(require('path').join(__dirname,'../dist'))
+const THREE=require(process.cwd()+'/three.min.js')
+THREE.WebGLRenderer=class{domElement={};setSize(){}setPixelRatio(){}render(){}}
+let els={},element=()=>({selectedIndex:0,querySelector(){return element()},setPointerCapture(){},closest(){return null},paused:true,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true},append(f){this.child=f},focus(){},getBoundingClientRect(){return {left:0,right:innerWidth,width:innerWidth,top:innerHeight-(innerWidth<innerHeight?310:125),bottom:innerWidth<innerHeight?150:60}},children:Array.from({length:7},()=>({setAttribute(){}})),setAttribute(){},style:{setProperty(){}},close(){this.open=false},showModal(){this.open=true},getContext(){return {fillRect(){},fillText(){}}}})
+global.document={body:{setAttribute(){},append(){}},createElement:element,getElementById:id=>els[id]??=element(),querySelector:element}
+global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.window={};global.requestAnimationFrame=()=>{}
+let clock=0;global.performance={now:()=>clock}
+eval(require('fs').readFileSync('game.js','utf8')+`
+const ok=require('assert')
+const click=i=>hub.onclick({target:{closest:()=>({dataset:{do:i}})}})
+const press=(y=300)=>({target:el('bGo'),isPrimary:true,pointerId:1,clientY:y,clientX:250})
+el('letsPlay').onclick()
+for(let i=0;i<8;i++)ok(limits(preset(i)).valid,'illegal '+i+' '+limits(preset(i)).label)
+function bowlOver(){
+ click(0);click(0);ok(bowling);frame(clock)
+ captainBoard();click(0)
+ for(let i=0;i<18&&bowling;i++){
+  if(i)window.onpointerdown(press())
+  el('bMode').selectedIndex=i%3
+  frame(clock);window.onpointerdown(press())
+  clock+=1950*(parseFloat(el('bZone').style.left)+parseFloat(el('bZone').style.width)/2)/100
+  frame(clock)
+  if(i%3!==1)window.onpointerdown(press())
+  window.onpointerup(press(120))
+  frame(clock+300);clock+=3000;frame(clock)
+  if(hub.open&&bowling)click(0)
+  if(state==='result'){frame(clock+180);frame(clock+1100);finishReplay()}
+ }
+ ok(!bowling);ok(aiLog.filter(v=>!v.extra).length===6||aiWickets===2||opponent>=defence&&defence)
+}
+function batOver(){
+ exitOpening()
+ for(let i=0;i<6&&state==='ready';i++){shift(lane);act();resolve(1);finishReplay()}
+}
+for(const first of [false,true]){
+ closeHub();gameType='full';startRound(1,first)
+ if(first){batOver();ok(hub.open);click(0);bowlOver()}
+ else{bowlOver();ok(hub.open);click(0);ok.equal(target,opponent+1);batOver()}
+ ok(modal.open);console.log(first,runs,opponent,aiBalls)
+ mainMenu()
+}
+launchMode('bowl');bowlOver();ok(hub.open)
+launchMode('practice');click(1);click(0);click(0);frame(clock);mainMenu()
+launchMode('practice');click(0);batOver();batOver();ok.equal(practiceBalls,12)
+mainMenu();click(3);ok(toss.open);toss.close()
+gameType='full';startRound(1,false);click(0);el('captain').selectedIndex=1;click(0)
+ok.equal(session.cap,1)
+function changeField(i){
+ captainBoard();el('formation').selectedIndex=i;el('formation').onchange();click(0)
+}
+changeField(1);ok.equal(session.changes,0)
+function send(fraction){
+ const e=press()
+ window.onpointerdown(e)
+ clock+=1950*(parseFloat(el('bZone').style.left)+parseFloat(el('bZone').style.width)*fraction)/100
+ window.onpointerdown(e)
+ clock+=3000;frame(clock)
+}
+el('bMode').selectedIndex=0;el('bSpeed').selectedIndex=1
+send(1.5);ok(freeHit);ok.equal(opponent,1);ok.equal(aiLog[0].extra,'No-ball')
+window.onpointerdown(press());changeField(2);ok.equal(session.changes,1)
+changeField(4);ok.equal(session.changes,2)
+changeField(3);ok.equal(session.preset,4);closeHub()
+send(.5);ok(!freeHit);ok.equal(aiWickets,0);finishReplay()
+ok.equal(aiLog.length,2)
+mainMenu();gameType='full';round=1;runs=opponent=12;wickets=1;aiWickets=1;target=13
+popup(true);ok(tied);el('reset').onclick();ok.equal(round,2);ok.equal(target,null);ok.equal(state,'ready')
+exitOpening();mainMenu();launchMode('bat');ok.equal(target,opponent+1)
+batOver();ok(modal.open)
+mainMenu();click(1);el('pickGround').selectedIndex=3;click(0);chooseGround();ok(scenery[3].visible)
+console.log('Free hit, Balanced limit, reversed tie, chase and venue passed')
+console.log('full over, challenges and practice passed')
+`)
