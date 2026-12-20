@@ -11,6 +11,7 @@ const click=i=>hub.onclick({target:{closest:()=>({dataset:{do:i}})}})
 function releaseAt(fraction){
  const bar=el('bBar')
  ok(!bar.hidden)
+ ok(el('bGo').hidden)
  const center=parseFloat(bar.style['--spot']),radius=parseFloat(bar.style['--radius'])
  ok(center>=68&&center<=83&&radius>0)
  frame(clock+45)
@@ -40,7 +41,7 @@ function bowlOver(){
  for(let i=0;i<18&&bowling;i++){
   if(i)window.onpointerdown(press())
   el('bMode').selectedIndex=i%3
-  frame(clock);window.onpointerdown(press())
+  frame(clock);ok(!el('bGo').hidden);window.onpointerdown(press())
   releaseAt(.5)
   frame(clock)
   if(i%3===0)window.onpointerdown(press())
@@ -50,7 +51,7 @@ function bowlOver(){
     window.onpointerdown({...press(),target:{closest:()=>null}})
    }
    window.onpointermove(press(190))
-   ok.equal(el('bGo').textContent,'LIFT ↑')
+   ok.equal(el('bTip').textContent,'Lift in green')
   }
   window.onpointerup(press(120))
   ok(el('bBar').hidden)
