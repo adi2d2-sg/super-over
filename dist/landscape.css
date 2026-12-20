@@ -237,11 +237,11 @@ body.tossing > :not(canvas):not(#toss){visibility:hidden}
 #toss[open]{display:grid;grid-template-columns:36% 1fr;align-items:center}
 #coinStage{display:grid;place-items:center;perspective:700px;background:radial-gradient(circle,#315887,#112e51 72%);align-self:stretch;overflow:hidden}
 #coin{width:min(19vw,34vh,142px);aspect-ratio:1;position:relative;transform-style:preserve-3d;transform:rotateX(var(--land,0deg));font-size:min(9vw,16vh,66px)}
-#coin i{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;border-radius:50%;background:linear-gradient(135deg,#d48a17,#fff2a2 40%,#ffca49 66%,#b66a10);border:3px solid #ffe893;box-shadow:inset 0 0 0 4px #bb781b,inset 0 0 0 6px #ffed95,0 4px #925313;color:#77410b;font-weight:1000;font-style:normal;line-height:1;text-shadow:0 2px #fff5aa;backface-visibility:hidden;transform:translateZ(2px)}
-#coin i+i{transform:rotateX(180deg) translateZ(2px)}
+#coin span{width:100%;height:100%;font-size:inherit;position:absolute;inset:0;display:grid;align-content:center;justify-items:center;border-radius:50%;background:linear-gradient(135deg,#d48a17,#fff2a2 40%,#ffca49 66%,#b66a10);border:3px solid #ffe893;box-shadow:inset 0 0 0 4px #bb781b,inset 0 0 0 6px #ffed95,0 4px #925313;color:#77410b;font-weight:1000;font-style:normal;line-height:1;text-shadow:0 2px #fff5aa;backface-visibility:hidden;transform:translateZ(2px)}
+#coin span+span{transform:rotateX(180deg) translateZ(2px)}
 #coin small{font-size:.18em;letter-spacing:.16em;margin-top:4%}
 #coin.flipping{animation:tossFlip 1.25s ease-in-out}
-@keyframes tossFlip{0%{transform:rotateX(0)}45%{transform:translateY(-24%) rotateX(720deg) scale(1.13)}88%{transform:translateY(7%) rotateX(var(--land))}100%{transform:rotateX(var(--land))}}
+@keyframes tossFlip{0%{transform:rotateX(var(--start))}45%{transform:translateY(-24%) rotateX(calc(var(--start) + 720deg)) scale(1.13)}88%{transform:translateY(7%) rotateX(var(--land))}100%{transform:rotateX(var(--land))}}
 #tossPanel{padding:clamp(18px,4vw,36px)}
 #tossBrand{font-size:12px;font-weight:900;letter-spacing:1.5px}
 #tossTitle{font-size:clamp(25px,4vw,36px);line-height:1.1;margin:20px 0 8px;font-style:italic}

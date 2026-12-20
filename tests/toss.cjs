@@ -11,13 +11,17 @@ toss.close()
 const random=Math.random
 let callback
 global.setTimeout=fn=>callback=fn
-for(const player of [true,false])for(const call of [0,1])for(const result of [0,1])for(const first of [true,false]){
- const queue=[player?.2:.8,...(player?[]:[call*.6]),result*.6,first?.2:.8]
+const angles={}
+coin.style.setProperty=(key,value)=>angles[key]=parseInt(value)
+for(const face of [0,1])for(const player of [true,false])for(const call of [0,1])for(const result of [0,1])for(const first of [true,false]){
+ const queue=[face*.6,player?.2:.8,...(player?[]:[call*.6]),result*.6,first?.2:.8]
  Math.random=()=>queue.length?queue.shift():random()
  tied=false;restart()
+ check(angles['--start']===face*180&&angles['--land']===face*180)
  check(choiceB.hidden===!player)
  ;(player&&call?choiceB:choiceA).onclick()
  check(choiceA.disabled&&state==='toss')
+ check(angles['--land']%360===result*180)
  callback()
  const won=player===(call===result)
  check(choiceB.hidden===!won)
@@ -29,5 +33,5 @@ for(const player of [true,false])for(const call of [0,1])for(const result of [0,
  check(!toss.open&&round===2&&Boolean(target)===first)
  exitOpening()
 }
-console.log('16 toss and tie paths passed')
+console.log('32 toss and tie paths passed')
 `)

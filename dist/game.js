@@ -837,7 +837,10 @@ function restart(){
  if(tied)return begin(round+1,!!target)
  clearEnding();modal.close();stopGesture()
  state='toss';document.body.className='tossing'
- coin.className='';coin.style.setProperty('--land','0deg')
+ const initialFace=Math.random()<.5?'0deg':'180deg'
+ coin.className=''
+ coin.style.setProperty('--start',initialFace)
+ coin.style.setProperty('--land',initialFace)
  const youCall=Math.random()<.5
  const sides=['Heads','Tails']
  function flip(call){
