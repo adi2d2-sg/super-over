@@ -480,7 +480,7 @@ function eventTime(e){
  const now=performance.now()
  return e.timeStamp>0&&Math.abs(e.timeStamp-now)<1000?e.timeStamp:now
 }
-function sample(e){
+function trackSwipe(e){
  if(!gesture||gesture.id!==e.pointerId)return
  const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y
  const d=Math.hypot(dx,dy)
@@ -506,11 +506,11 @@ for(const surface of [pitchInput,action]){
   gesture={x:e.clientX,y:e.clientY,time:eventTime(e),id:e.pointerId,speed:0}
   el('hint').textContent='Drag to aim · Release in green'
  }
- surface.onpointermove=sample
+ surface.onpointermove=trackSwipe
  surface.onpointercancel=surface.onlostpointercapture=cancelSwipe
  surface.onpointerup=e=>{
   if(!gesture||gesture.id!==e.pointerId)return
-  sample(e)
+  trackSwipe(e)
   const g=gesture,now=eventTime(e)
   stopGesture()
   if(state!=='flight'||modal.open||mapDialog.open)return
