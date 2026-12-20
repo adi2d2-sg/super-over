@@ -782,11 +782,18 @@ function pressureBpm(){
  if(remaining===2)return 120
  return (target&&target-runs>remaining*2)||wickets?95:70
 }
-function pulseMeter(now){
- const phase=Math.max(0,now-start)*pressureBpm()/60000
+function setMeter(meter,center,radius){
+ meter.className=''
+ meter.style.setProperty('--spot',center*100+'%')
+ meter.style.setProperty('--radius',radius*100+'%')
+ meter.style.setProperty('--beat',0)
+ lastBeat=-1
+}
+function pulseMeter(now,meter=track,origin=start,bpm=pressureBpm()){
+ const phase=Math.max(0,now-origin)*bpm/60000
  const t=phase%1
  const pulse=Math.max(0,1-Math.abs(t-.09)/.09,.74-Math.abs(t-.35)/.12)
- track.style.setProperty('--beat',reduced?.matches?0:pulse)
+ meter.style.setProperty('--beat',reduced?.matches?0:pulse)
  const key=Math.floor(phase)*2+(t>=.28?1:0)
  if(key===lastBeat)return
  lastBeat=key
@@ -795,7 +802,6 @@ function pulseMeter(now){
 }
 function delivery(){
  stepSound=-1;bounced=false;releaseSound=false
- lastBeat=-1
  dust.forEach(dot=>dot.visible=false)
  let next
  do next=.44+Math.random()*.39
@@ -805,8 +811,7 @@ function delivery(){
  windowSize=(swipe?1.35:1)*[1.12,1,.84,.72,.6][Math.abs(lane-crease)]*footFactor()*(high?.046:.067)*(1-.18*Math.random())
  if(swipe)windowSize=Math.max(windowSize,95/duration)
  pace=spot/duration
- track.style.setProperty('--spot',spot*100+'%')
- track.style.setProperty('--radius',windowSize*spot*100+'%')
+ setMeter(track,spot,windowSize*spot)
 }
 function tone(f,t=.1){if(!audio||muted)return;let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.connect(g);g.connect(channels.match||audio.destination);g.gain.setValueAtTime(.12,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+t);o.start();o.stop(audio.currentTime+t)}
 el('sound').onclick=()=>{muted=!muted;if(!muted)unlock();volume();el('wave').style.display=muted?'none':''}
@@ -1637,7 +1642,7 @@ function bowlReplay(o,outcome){
 function makeBowling(){
 const $=id=>el('b'+id[0].toUpperCase()+id.slice(1)),clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v))
 const drill=gameType==='drill',kind={selectedIndex:session.kind},arm={selectedIndex:session.arm}
-let bouncedAt=false,swings=0
+let bouncedAt=false,swings=0,runBpm=70
 let approachMs=1450
 const launch=new T.Vector3(1,2,-20)
 function bowlingHand(target){
@@ -1746,7 +1751,9 @@ function beginRun(now){
  approachMs=goal*1950
  width=mode.selectedIndex===1?.07-(goal-.68)*.19:.065
  $('setup').hidden=$('read').hidden=true;$('bar').hidden=false
- $('zone').style.left=(goal-width)*100+'%';$('zone').style.width=width*200+'%'
+ setMeter($('bar'),goal,width)
+ const left=6-log.filter(o=>!o.extra).length
+ runBpm=drill?70:left===1?150:left===2?120:aiWickets||(defence&&defence-opponent<=left*2)?95:70
  $('pin').style.left='0%'
  go.textContent=['RELEASE','LET GO','SWIPE ↑'][mode.selectedIndex]
  $('tip').textContent=['Tap anywhere in green','Release in green · higher power needs more accuracy','Swipe up anywhere · lift in green · faster means more pace'][mode.selectedIndex]
@@ -1883,6 +1890,8 @@ document.onvisibilitychange=()=>{if(document.hidden&&phase==='run')prepare()}
 function tick(now){
  const t=(now-startTime)/1950
  if(phase==='run'){
+  pulseMeter(now,$('bar'),startTime,runBpm)
+  $('bar').className=Math.abs(t-goal)<=width?'active':''
   $('pin').style.left=clamp(t)*100+'%'
   if(mode.selectedIndex===1)go.textContent=Math.round(clamp(t/.87)*100)+'%'
   if(t>=1){

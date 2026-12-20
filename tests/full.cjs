@@ -1,13 +1,24 @@
 process.chdir(require('path').join(__dirname,'../dist'))
 const THREE=require(process.cwd()+'/three.min.js')
 THREE.WebGLRenderer=class{domElement={};setSize(){}setPixelRatio(){}render(){}}
-let els={},element=()=>({selectedIndex:0,querySelector(){return element()},setPointerCapture(){},closest(){return null},paused:true,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true},append(f){this.child=f},focus(){},getBoundingClientRect(){return {left:0,right:innerWidth,width:innerWidth,top:innerHeight-(innerWidth<innerHeight?310:125),bottom:innerWidth<innerHeight?150:60}},children:Array.from({length:7},()=>({setAttribute(){}})),setAttribute(){},style:{setProperty(){}},close(){this.open=false},showModal(){this.open=true},getContext(){return {fillRect(){},fillText(){}}}})
+let els={},element=()=>({selectedIndex:0,querySelector(){return element()},setPointerCapture(){},closest(){return null},paused:true,play(){this.paused=false;return Promise.resolve()},pause(){this.paused=true},append(f){this.child=f},focus(){},getBoundingClientRect(){return {left:0,right:innerWidth,width:innerWidth,top:innerHeight-(innerWidth<innerHeight?310:125),bottom:innerWidth<innerHeight?150:60}},children:Array.from({length:7},()=>({setAttribute(){}})),setAttribute(){},style:{setProperty(k,v){this[k]=v}},close(){this.open=false},showModal(){this.open=true},getContext(){return {fillRect(){},fillText(){}}}})
 global.document={body:{setAttribute(){},append(){}},createElement:element,getElementById:id=>els[id]??=element(),querySelector:element}
 global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.window={};global.requestAnimationFrame=()=>{}
 let clock=0;global.performance={now:()=>clock}
 eval(require('fs').readFileSync('game.js','utf8')+`
 const ok=require('assert')
 const click=i=>hub.onclick({target:{closest:()=>({dataset:{do:i}})}})
+function releaseAt(fraction){
+ const bar=el('bBar')
+ ok(!bar.hidden)
+ const center=parseFloat(bar.style['--spot']),radius=parseFloat(bar.style['--radius'])
+ ok(center>=68&&center<=83&&radius>0)
+ frame(clock+45)
+ ok(bar.style['--beat']>0)
+ clock+=1950*(center+radius*(2*fraction-1))/100
+ frame(clock)
+ ok.equal(bar.className,fraction===.5?'active':'')
+}
 const press=(y=300)=>({target:el('bGo'),isPrimary:true,pointerId:1,clientY:y,clientX:250})
 el('letsPlay').onclick()
 for(let i=0;i<8;i++)ok(limits(preset(i)).valid,'illegal '+i+' '+limits(preset(i)).label)
@@ -18,7 +29,7 @@ function bowlOver(){
   if(i)window.onpointerdown(press())
   el('bMode').selectedIndex=i%3
   frame(clock);window.onpointerdown(press())
-  clock+=1950*(parseFloat(el('bZone').style.left)+parseFloat(el('bZone').style.width)/2)/100
+  releaseAt(.5)
   frame(clock)
   if(i%3!==1)window.onpointerdown(press())
   window.onpointerup(press(120))
@@ -52,7 +63,7 @@ changeField(1);ok.equal(session.changes,0)
 function send(fraction){
  const e=press()
  window.onpointerdown(e)
- clock+=1950*(parseFloat(el('bZone').style.left)+parseFloat(el('bZone').style.width)*fraction)/100
+ releaseAt(fraction)
  window.onpointerdown(e)
  clock+=3000;frame(clock)
 }

@@ -34,9 +34,8 @@ body.bowling canvas{z-index:0;touch-action:none}
 #bBottom{left:2%;right:2%;bottom:3%;display:flex;align-items:center;gap:12px}
 #bHint{flex:1;text-align:left}
 #defend #bGo{width:24%;padding:16px 4px;font-size:1.3em;font-style:italic;touch-action:none;box-shadow:0 4px #88ad2a}
-#bBar{height:16px;background:linear-gradient(90deg,#e4533a,#ffc32f,#ee5039);position:relative;margin-top:6px;border-radius:5px}
-#bPin,#bZone{position:absolute;height:100%;background:#6afa5b}
-#bPin{height:150%;top:-25%;width:4px;background:#fff;box-shadow:0 0 4px #000}
+#bBar{position:relative;height:22px;margin:35px auto 6px;border:2px solid #10203a;border-radius:10px;width:min(100%,var(--mid,420px))}
+#bHint:has(#bBar:not([hidden])){text-align:center}
 #bTop #bSound,#bTop #bMenu{background:#081c39}
 #modal.results .strip>div{flex-wrap:wrap}
 @media(max-height:570px){#defend :is(button,select){padding:6px;font-size:12px}#bSetup{top:18%;gap:3px;padding:6px}#bScore,#bRead,#bBottom{padding:7px}#defend #bGo{padding:9px 2px}#bBottom{bottom:2%}#hub .cards button{padding:10px}#hub .boardGrid svg{max-height:62vh}#hub h2{margin:5px 0 9px}}
