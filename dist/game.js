@@ -282,7 +282,7 @@ function placeField(){
  }
  field=positions.map(([x,y],i)=>{
   const obj=fieldPlayers[i]
-  obj.position.set(-x,0,-y);obj.rotation.y=Math.atan2(x,y)
+  obj.position.set(-x,0,-y);faceStriker(obj)
   return {x,y,obj}
  })
 }
@@ -415,8 +415,8 @@ for(const surface of [pitchInput,action]){
   angle=Math.atan2(g.dx,g.dy);aim=Math.sin(angle)
   power=Math.min(1.06,.78+.48*g.speed)
   // Allow a short flick started in green to finish just beyond the band.
-  const release=(now-start-550)/duration
-  const began=(g.time-start-550)/duration
+  const release=(now-start-approachMs)/duration
+  const began=(g.time-start-approachMs)/duration
   const timing=release>1+windowSize&&Math.abs(began-1)<=windowSize&&now-g.time<=210?began:release
   resolve(timing)
   drawField()
@@ -435,10 +435,52 @@ function prepare(){
  ring.position.set(landing,.04,-meters);ring.visible=true
  plan=['Far left','Left','Middle','Right','Far right'][lane+2]+' · '+name+(slow?' · Slower ball':'')
 }
+// Player meshes look down local -Z. Aim from world positions, not map coordinates.
+function faceStriker(p){
+ p.rotation.order='YXZ'
+ p.rotation.y=Math.atan2(p.position.x-man.position.x,p.position.z-man.position.z)
+}
+const approachMs=960
+const launch=new T.Vector3(1,2,-20)
+function bowlingHand(target){
+ return bowler.arms[1].fore.localToWorld(target.set(0,-.31,-.06))
+}
+function pacePose(seconds,active){
+ const clamp=v=>Math.max(0,Math.min(1,v))
+ const ramp=(a,b)=>{const t=clamp((seconds-a)/(b-a));return t*t*(3-2*t)}
+ const approach=clamp(1+seconds*1000/approachMs)
+ const gather=ramp(-.45,-.19),plant=ramp(-.21,0),recover=ramp(.22,.68)
+ const bound=Math.sin(PI*clamp((seconds+.37)/.31))
+ const follow=ramp(0,.23)-recover
+ const step=Math.sin((seconds+approachMs/1000)*15.8)
+ const run=(active?1:0)*(1-gather)
+ const p=bowler,right=p.arms[0],left=p.arms[1]
+ p.position.set(2.5-1.25*approach+.32*follow,.19*bound+.045*run*step*step,-26+6*approach)
+ p.rotation.x=-.08*run+.1*bound-.29*follow
+ p.rotation.z=.09*bound-.12*follow
+ faceStriker(p)
+ const legLift=gather-plant
+ p.frontLeg.rotation.x=.73*run*step+1.06*legLift+.27*(plant-recover)
+ p.backLeg.rotation.x=-.73*run*step-.48*legLift-.87*follow
+ p.frontLeg.knee.rotation.x=-.65*run*Math.max(0,-step)-.74*legLift
+ p.backLeg.knee.rotation.x=-.65*run*Math.max(0,step)-.88*follow
+ right.rotation.x=.18-.62*run*step+2.52*(gather-plant)-.62*follow
+ right.fore.rotation.x=.13+.84*run+.5*follow
+ left.rotation.x=.18+.62*run*step-1.36*gather-2.06*plant-2.25*ramp(0,.24)-.6131853*recover
+ left.rotation.z=.09+.22*legLift-.46*follow
+ left.fore.rotation.x=.1*(1-gather)+.82*run+.46*follow+.1*recover
+}
+function prepareRelease(){
+ man.position.x=-.55-crease*.23;man.position.z=backFoot?.13:-.13
+ pacePose(0,true)
+ bowlingHand(launch)
+ pacePose(-approachMs/1000,true)
+}
+
 function flight(t){
  let u=t/bounce,v=(t-bounce)/(1-bounce)
- let y=t<bounce?2.1-1.985*u+.8*u*(1-u):.115+(height-.115)*v+.55*(1-bounce)*v*(1-v)
- ball.position.set(t<bounce?1.06*(1-u)+landing*u:landing,Math.max(.115,y),-20+19.55*t)
+ let y=t<bounce?launch.y*(1-u)+.115*u+.8*u*(1-u):.115+(height-.115)*v+.55*(1-bounce)*v*(1-v)
+ ball.position.set(t<bounce?launch.x*(1-u)+landing*u:landing,Math.max(.115,y),-20+19.55*t+(launch.z+20)*Math.max(0,1-u))
 }
 let aiWickets
 function simulate(limit=Infinity){
@@ -705,8 +747,8 @@ tone(last==='W'?125:540,.18);ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6
 function act(){if(modal.open||mapDialog.open)return
 if(!audio&&window.AudioContext)audio=new AudioContext()
 if(audio?.state==='suspended')audio.resume()
-if(state==='ready'){state='flight';start=performance.now();delivery();el('pin').style.left='0';ui(swipe?'SWIPE':'SWING',plan,swipe?'Swipe and release in green':'Tap or press Space in green');tone(320)}
-else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-550)/duration))}
+if(state==='ready'){state='flight';start=performance.now();delivery();prepareRelease();el('pin').style.left='0';ui(swipe?'SWIPE':'SWING',plan,swipe?'Swipe and release in green':'Tap or press Space in green');tone(320)}
+else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-approachMs)/duration))}
 
 onkeydown=e=>{
 if(state==='result'){e.preventDefault();if(!e.repeat&&['Space','Enter','Escape'].includes(e.code))finishReplay();return}
@@ -719,17 +761,18 @@ const keys={KeyA:-1,KeyS:0,KeyD:1,ArrowLeft:-1,ArrowUp:0,ArrowDown:0,ArrowRight:
 if(!modal.open&&e.code in keys){e.preventDefault();choose(keys[e.code]);return}
 if(e.code==='Space'&&!modal.open){e.preventDefault();if(!e.repeat)act()}}
 function frame(now){requestAnimationFrame(frame);if(modal.open||mapDialog.open)return
-let live=state==='flight',q=state==='result'?(now-hit)/1000:0,t=live?(now-start-550)/duration:-1
-bowler.position.x=live?1.25+Math.min(1.25,Math.max(0,-t*3)):2.5
-bowler.position.z=live?-20+Math.min(0,t*10):-22
-bowler.arms[1].rotation.x=live?Math.max(0,3.14-Math.abs(t)*8):.2
+let live=state==='flight',q=state==='result'?(now-hit)/1000:0,t=live?(now-start-approachMs)/duration:-1
 man.position.x+=(-.55-crease*.23-man.position.x)*.26
+if(state!=='result'){
+ for(const f of fieldPlayers)if(f!==bowler)faceStriker(f)
+ pacePose(live?(now-start-approachMs)/1000:-approachMs/1000,live)
+}
 const reach=Math.max(-.42,Math.min(.42,landing+crease*.23))
 man.rotation.y=state==='result'?aim*.62*Math.min(1,q*5):aim*.14;bat.rotation.z=.62+Math.sin(now*.003)*.05;bat.rotation.x=.1;gripPose(live?reach*Math.max(0,t):0)
 if(live){
 el('pin').style.left=Math.max(0,Math.min(99,t*duration*pace*100))+'%'
-ball.visible=t>=0
-flight(Math.max(0,t))
+ball.visible=true
+if(t<0)bowlingHand(ball.position);else flight(t)
 track.className=Math.abs(t-1)<=windowSize?"active":""
 if(t>=(swipe?1.32:Math.min(1.31,1/spot)))resolve(1.32,true)}
 if(state==='result'){
