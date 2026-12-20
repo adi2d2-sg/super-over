@@ -809,20 +809,67 @@ function ready(){
  state='ready';ball.visible=false;board();prepare()
  ui(balls.length?'NEXT BALL':'PLAY BALL',plan,progress()+' · '+(2-wickets)+' wickets left');fitPitch()
 }
-function begin(n){
+function begin(n,batFirst){
+ toss.close()
+ document.body.className='waiting'
  clearEnding();signal()
  striker=batter('Vaibav Suryavanshi',0,true)
  partner=batter('Siddarth A',1)
  reserve=batter('Kabir Sen',2)
  innings=[];lineup=[striker,partner,reserve]
  modal.close();round=n;shot=null;last=null;tied=false;runs=wickets=0;balls=[]
- opponent=n%2?simulate():null;target=opponent===null?null:opponent+1
+ opponent=batFirst?null:simulate();target=opponent===null?null:opponent+1
  el('goal').textContent=target?'AI '+opponent+'/'+aiWickets+' · TARGET':'ROUND';el('target').textContent=target||n
  bag=[0,1,2,3,1,2].map((k,i)=>[k,i%3-1,i===4])
  for(let i=5;i>0;i--){let j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
  ready();shift(0);stance(false);select(false);choose(0);opening()
 }
-function restart(){begin(1)}
+const toss=el('toss'),coin=el('coin'),choiceA=el('tossA'),choiceB=el('tossB')
+toss.oncancel=e=>e.preventDefault()
+function tossOptions(title,detail,a,first,b,second){
+ el('tossTitle').textContent=title
+ el('tossDetail').textContent=detail
+ choiceA.textContent=a;choiceA.onclick=first;choiceA.disabled=!first
+ choiceB.hidden=!second;choiceB.textContent=b||'';choiceB.onclick=second||null
+ if(toss.open&&first)choiceA.focus()
+}
+function restart(){
+ if(tied)return begin(round+1,!!target)
+ clearEnding();modal.close();stopGesture()
+ state='toss';document.body.className='tossing'
+ coin.className='';coin.style.setProperty('--land','0deg')
+ const youCall=Math.random()<.5
+ const sides=['Heads','Tails']
+ function flip(call){
+  const result=Math.random()<.5?0:1
+  const won=(call===result)===youCall
+  const called=(youCall?'You called ':'AI called ')+sides[call]
+  tossOptions(called,'The coin is in the air…','Flipping…',null)
+  coin.style.setProperty('--land',result?'1620deg':'1440deg')
+  if(!reduced?.matches)coin.className='flipping'
+  tone(1320,.13)
+  setTimeout(()=>{
+   coin.className=''
+   tone(880,.11)
+   const detail=called+' · '+sides[result]+' landed'
+   if(won){
+    tossOptions('You won the toss',detail+'. Set a target or chase the AI score.',
+     'Bat first',()=>begin(1,true),'Bat second',()=>begin(1,false))
+   }else{
+    const batFirst=Math.random()<.5
+    tossOptions('AI won the toss',detail+'. AI chose to bat '+(batFirst?'second.':'first.'),
+     batFirst?'Bat first · Set a target':'Bat second · Chase',()=>begin(1,batFirst))
+   }
+  },reduced?.matches?50:1250)
+ }
+ if(youCall)tossOptions('Your call','Pick a side. The winner chooses who bats first.','Heads',()=>flip(0),'Tails',()=>flip(1))
+ else{
+  const call=Math.random()<.5?0:1
+  tossOptions('AI calls '+sides[call],'You have '+sides[1-call]+'. The winner chooses who bats first.','Flip coin',()=>flip(call))
+ }
+ toss.showModal()
+}
+
 function popup(end){
  stopGesture()
  paused=performance.now()
@@ -840,8 +887,8 @@ function popup(end){
  }
  el('mixer').hidden=end;el('beatOptions').hidden=end;el('resume').hidden=end;el('reset').textContent=tied?'Next Super Over':end?'Play again':'Restart';modal.showModal();stadium()
 }
-el('help').onclick=()=>popup(false);el('reset').onclick=()=>begin(tied?round+1:1)
-function resumeGame(){if(state==='end')return begin(tied?round+1:1);start+=performance.now()-paused;modal.close();stadium()}
+el('help').onclick=()=>popup(false);el('reset').onclick=()=>restart()
+function resumeGame(){if(state==='end')return restart();start+=performance.now()-paused;modal.close();stadium()}
 el('resume').onclick=resumeGame;modal.oncancel=e=>{e.preventDefault();resumeGame()}
 const replayCam=new T.PerspectiveCamera(48,1,.04,180)
 const rope=new T.Mesh(new T.RingGeometry(42.83,43.08,128),new T.MeshBasicMaterial({color:white,side:T.DoubleSide}))
@@ -1181,6 +1228,7 @@ if(state==='ready'){state='flight';start=performance.now();delivery();prepareRel
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-approachMs)/duration))}
 
 onkeydown=e=>{
+if(toss.open)return
 if(introStart!==null){if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();exitOpening()}return}
 if(e.code==='KeyV'&&!e.repeat&&!modal.open&&!mapDialog.open){el('tv').onclick();return}
 if(state==='result'){e.preventDefault();if(!e.repeat&&['Space','Enter','Escape'].includes(e.code))finishReplay();return}
@@ -1192,7 +1240,7 @@ if(!modal.open&&['KeyF','KeyB'].includes(e.code))stance(e.code==='KeyB')
 const keys={KeyA:-1,KeyS:0,KeyD:1,ArrowLeft:-1,ArrowUp:0,ArrowDown:0,ArrowRight:1}
 if(!modal.open&&e.code in keys){e.preventDefault();choose(keys[e.code]);return}
 if(e.code==='Space'&&!modal.open){e.preventDefault();if(!e.repeat)act()}}
-function frame(now){requestAnimationFrame(frame);if(introStart!==null){flyover(now);return}if(modal.open||mapDialog.open)return
+function frame(now){requestAnimationFrame(frame);if(toss.open){R.render(S,C);return}if(introStart!==null){flyover(now);return}if(modal.open||mapDialog.open)return
 let live=state==='flight',q=state==='result'?(now-hit)/1000:0,t=live?(now-start-approachMs)/duration:-1
 man.position.x+=(guardX()-man.position.x)*.26
 if(state!=='result'){

@@ -230,3 +230,26 @@ body:not(.waiting) #partner{display:none}
 #mixer h3{margin:0 0 5px}#mixer label{display:flex;justify-content:space-between;align-items:center;min-height:36px;font-size:14px}
 #mixer input{accent-color:#dcff43;width:53%}
 #mixer a{color:#aeceef;font-size:13px}
+
+body.tossing > :not(canvas):not(#toss){visibility:hidden}
+#toss::backdrop{background:linear-gradient(#04132877,#041328e6)}
+#toss{width:min(680px,92vw);max-width:94vw;max-height:94vh;padding:0;border:1px solid #86bdff55;box-shadow:0 24px 90px #03112688;text-align:left}
+#toss[open]{display:grid;grid-template-columns:36% 1fr;align-items:center}
+#coinStage{display:grid;place-items:center;perspective:700px;background:radial-gradient(circle,#315887,#112e51 72%);align-self:stretch;overflow:hidden}
+#coin{width:min(19vw,34vh,142px);aspect-ratio:1;position:relative;transform-style:preserve-3d;transform:rotateX(var(--land,0deg));font-size:min(9vw,16vh,66px)}
+#coin i{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;border-radius:50%;background:linear-gradient(135deg,#d48a17,#fff2a2 40%,#ffca49 66%,#b66a10);border:3px solid #ffe893;box-shadow:inset 0 0 0 4px #bb781b,inset 0 0 0 6px #ffed95,0 4px #925313;color:#77410b;font-weight:1000;font-style:normal;line-height:1;text-shadow:0 2px #fff5aa;backface-visibility:hidden;transform:translateZ(2px)}
+#coin i+i{transform:rotateX(180deg) translateZ(2px)}
+#coin small{font-size:.18em;letter-spacing:.16em;margin-top:4%}
+#coin.flipping{animation:tossFlip 1.25s ease-in-out}
+@keyframes tossFlip{0%{transform:rotateX(0)}45%{transform:translateY(-24%) rotateX(720deg) scale(1.13)}88%{transform:translateY(7%) rotateX(var(--land))}100%{transform:rotateX(var(--land))}}
+#tossPanel{padding:clamp(18px,4vw,36px)}
+#tossBrand{font-size:12px;font-weight:900;letter-spacing:1.5px}
+#tossTitle{font-size:clamp(25px,4vw,36px);line-height:1.1;margin:20px 0 8px;font-style:italic}
+#tossDetail{color:#bdd4ed;margin:0 0 20px;line-height:1.35;min-height:2.7em;font-size:16px}
+#tossActions{display:flex;gap:10px}
+#tossActions button{flex:1;margin:0;padding:14px 4px;color:#081b35;background:#dcff43;font-size:16px}
+#tossActions button:focus-visible{outline:3px solid white;outline-offset:3px}
+@media(max-width:540px) and (orientation:portrait){
+ #toss[open]{grid-template-columns:1fr;text-align:center}
+ #coinStage{height:26vh}#coin{width:min(34vw,17vh);font-size:min(16vw,8vh)}
+}

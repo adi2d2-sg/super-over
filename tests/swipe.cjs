@@ -6,6 +6,7 @@ global.document={body:{setAttribute(){},append(){}},createElement:element,getEle
 global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.window={};global.requestAnimationFrame=()=>{}
 eval(require('fs').readFileSync('game.js','utf8')+`
 function check(v){if(!v)throw Error(state+' '+last)}
+begin(1,false)
 exitOpening()
 const played=[]
 const param=()=>({setTargetAtTime(v){this.value=v},linearRampToValueAtTime(){},setValueAtTime(){},exponentialRampToValueAtTime(){}})
@@ -25,7 +26,7 @@ for(const silenced of [false,true]){
   surface.onpointerup({...e,clientX:270})
   check(state==='result'&&aim===1&&trail.hidden)
   finishReplay()
-  if(state==='end'){restart();exitOpening()}
+  if(state==='end'){begin(1,false);exitOpening()}
  }
 }
 console.log('passed')
