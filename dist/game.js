@@ -7,11 +7,12 @@ S.add(new T.HemisphereLight(0xfffffe,0xb7c3df,1.85));let sun=new T.DirectionalLi
 S.fog=new T.FogExp2(0xc9eaff,.009)
 for(let j=-12;j<=12;j++)box(S,j%2?0x529c40:0x60ac49,j*5,-.08,0,5,.15,125)
 box(S,0xd6ae71,0,0,-10,3.25,.02,24)
+const wickets3D=[]
 for(let z of [0,-20]){
  for(let a of [-1,1])box(S,white,a*1.35,.015,z,.045,.01,2.9)
  for(let a of [-1,1])box(S,white,0,.018,z+a*.65,3.2,.01,.045)
- for(let x of [-.13,0,.13])box(S,0xeee1bc,x,.39,z+(z?-.65:.65),.04,.78,.04)
- box(S,yellow,0,.79,z+(z?-.65:.65),.32,.04,.04)}
+ for(let x of [-.13,0,.13]){const post=box(S,0xeee1bc,x,.39,z+(z?-.65:.65),.04,.78,.04);if(!z)wickets3D.push(post)}
+ const bail=box(S,yellow,0,.79,z+(z?-.65:.65),.32,.04,.04);if(!z)wickets3D.push(bail)}
 function label(str,bg,fg,w,h,size=68){let a=document.createElement('canvas');a.width=512;a.height=128;let k=a.getContext('2d');k.fillStyle=bg;k.fillRect(0,0,512,128);k.fillStyle=fg;k.font='italic 1000 '+size+'px Arial';k.textAlign='center';k.fillText(str,256,64+size*.35);let tex=new T.CanvasTexture(a);tex.colorSpace=T.SRGBColorSpace;return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}))}
 let ads=[label('SUPER OVER','#13274a','#fff',9,1.25),label('SIX!','#d5ff35','#122648',9,1.25,96)]
 let crowd=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),22000),n=0
@@ -36,7 +37,7 @@ let p=group(S,x,0,z);if(!bat)fieldPlayers.push(p)
 box(p,0x36632b,.28,.028,.16,.65,.008,.33,orb).material.transparent=true;p.children[0].material.opacity=.4
 for(let a of [-1,1]){
 const leg=group(p,a*.14,.94,0)
-if(bat)p[a<0?'frontLeg':'backLeg']=leg
+p[a<0?'frontLeg':'backLeg']=leg
 box(leg,c,a*.025,-.41,0,.23,.85,.25).rotation.z=a*.09
 box(leg,white,a*.07,-.85,-.055,.25,.15,.4)
 if(bat)box(leg,white,a*.07,-.56,-.12,.25,.53,.13)
@@ -392,6 +393,173 @@ function popup(end){
 el('help').onclick=()=>popup(false);el('reset').onclick=()=>begin(tied?round+1:1)
 function resumeGame(){if(state==='end')return begin(tied?round+1:1);start+=performance.now()-paused;modal.close()}
 el('resume').onclick=resumeGame;modal.oncancel=e=>{e.preventDefault();resumeGame()}
+const replayCam=new T.PerspectiveCamera(48,1,.04,180)
+const rope=new T.Mesh(new T.RingGeometry(42.83,43.08,128),new T.MeshBasicMaterial({color:white,side:T.DoubleSide}))
+rope.rotation.x=-PI/2;rope.position.set(0,.024,-10);S.add(rope)
+const shade=box(S,0x101722,0,.04,0,.16,.006,.12,orb)
+shade.material.transparent=true
+const trailDots=Array.from({length:18},(_,i)=>{
+ const dot=new T.Mesh(orb,new T.MeshBasicMaterial({color:0xffdf57,transparent:true,opacity:.9-i*.045}))
+ dot.scale.setScalar(.065-i*.002);dot.visible=false;S.add(dot);return dot
+})
+const runners=[-1,1].map(side=>{
+ const p=player(side*.72,0,blue,true)
+ p.visible=false
+ const blade=bat.clone();p.add(blade);blade.position.set(.35,.95,-.25);blade.rotation.x=.9
+ p.arms[1].rotation.x=.55
+ return p
+})
+const banner=el('announcement'),skip=el('skip')
+let replayLength,announced,actors=[],sounds=[],recent=[],stamp=0
+function effects(now){
+ shade.visible=ball.visible
+ if(!ball.visible){recent=[]}
+ else{
+  const h=ball.position.y
+  shade.position.set(ball.position.x,.036,ball.position.z)
+  shade.material.opacity=.52/(1+h*.36)
+  if(now-stamp>26){
+   if(!recent.length||recent[0].distanceTo(ball.position)>.13)recent.unshift(ball.position.clone())
+   else recent.pop()
+   recent.length=Math.min(18,recent.length);stamp=now
+  }
+ }
+ trailDots.forEach((dot,i)=>{
+  dot.visible=!!recent[i]&&(state==='result'||i<5)
+  if(dot.visible)dot.position.copy(recent[i])
+ })
+}
+function noise(seconds,frequency,volume,attack,delay=0){
+ if(!audio||muted)return
+ const buffer=audio.createBuffer(1,Math.ceil(audio.sampleRate*seconds),audio.sampleRate)
+ const data=buffer.getChannelData(0)
+ for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(.8+.12*Math.sin(i*.0013)+.08*Math.sin(i*.0027))
+ const src=audio.createBufferSource(),filter=audio.createBiquadFilter(),gain=audio.createGain()
+ src.buffer=buffer;filter.type='bandpass';filter.frequency.value=frequency;filter.Q.value=.85
+ src.connect(filter);filter.connect(gain);gain.connect(audio.destination)
+ const time=audio.currentTime+delay
+ gain.gain.setValueAtTime(.0001,time);gain.gain.linearRampToValueAtTime(volume,time+attack)
+ gain.gain.exponentialRampToValueAtTime(.0001,time+seconds)
+ src.start(time);sounds.push(src)
+}
+function announce(){
+ announced=true;banner.hidden=false
+ if(caught){noise(.12,1100,.95,.006);tone(175,.11)}
+ if(last==='W'&&!caught){noise(.19,2400,.72,.003);tone(310,.14)}
+ if(last!==0){
+  const level=last>=4||last==='W'?.32:.12
+  noise(2.1,720,level,.28,.07);noise(1.85,1450,level*.56,.34,.1)
+  for(let j=0;j<12;j++)noise(.13,2200,.09,.004,.15+j*.044)
+ }
+}
+function beginReplay(){
+ replayLength=last===6?2.55:last===4?2.1:caught?2.05:last==='W'?1.5:last===0?1.3:1.85+last*.42
+ announced=false;recent=[];banner.hidden=true
+ banner.textContent=caught?'CAUGHT!':last==='W'?'BOWLED!':last===6?'SIX!':last===4?'FOUR!':last===0?'DOT BALL':last+(last===1?' RUN':' RUNS')
+ skip.hidden=false;document.body.className='replaying'
+ actors=[]
+ for(const f of fieldPlayers){
+  f.traverse(o=>actors.push([o,o.position.clone(),o.rotation.clone(),o.visible]))
+ }
+ for(const w of wickets3D)actors.push([w,w.position.clone(),w.rotation.clone(),true])
+}
+function finishReplay(){
+ if(state!=='result')return
+ skip.hidden=true;banner.hidden=true
+ for(const [o,p,r,v] of actors){o.position.copy(p);o.rotation.copy(r);o.visible=v}
+ for(const src of sounds)src.stop()
+ sounds=[];actors=[];recent=[]
+ for(const p of runners)p.visible=false
+ man.visible=true;ball.visible=false;effects(0)
+ document.body.className='playing'
+ if(target&&runs>=target||wickets===2||balls.length===6){state='end';popup(true)}
+ else ready()
+}
+skip.onclick=e=>{e.stopPropagation();finishReplay()}
+function stride(p,t){
+ const swing=Math.sin(t*16)*.73
+ p.frontLeg.rotation.x=swing;p.backLeg.rotation.x=-swing
+ p.arms[0].rotation.x=-swing;p.arms[1].rotation.x=.45+.35*swing
+}
+function playReplay(q){
+ const cam=replayCam,clamp=x=>Math.max(0,Math.min(1,x))
+ const pct=clamp(q/replayLength),u=clamp(pct/.74)
+ const dx=-Math.sin(angle),dz=-Math.cos(angle)
+ const running=last>0&&last<4
+ const boundaryHit=last===4||last===6
+ const bowled=last==='W'&&!caught
+ cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?64:43
+ ball.visible=true
+ let d=shot?shot.d:4
+ const travel=last===4?u*(2-u):u
+ const distance=d*travel
+ const b=ball.position
+ if(contactMade){
+  b.set(landing*(1-travel)+dx*distance,Math.max(.115,height*(1-travel*10),elevation(distance,shot.carry,high)),dz*distance-.45*(1-travel))
+ }else b.set(landing,Math.max(.18,height-.18*u),-.45+4*u)
+ if(boundaryHit){
+  if(last===6){
+   b.y=Math.max(b.y,4*u*(1-u)*10+u*5)
+   cam.position.set(b.x-6*dx+dz*3,Math.max(1.7,b.y*.72),b.z-6*dz-dx*3)
+   cam.lookAt(b.x,b.y-.55,b.z)
+  }else{
+   const end=clamp((u-.52)/.48)
+   const defender=field.reduce((a,f)=>Math.hypot(f.x+dx*d,f.y+dz*d)<Math.hypot(a.x+dx*d,a.y+dz*d)?f:a)
+   const p=defender.obj
+   const slide=clamp((u-.72)/.28)
+   const side=defender.x*dz-defender.y*dx>0?-1:1
+   const offset=side*(4-2.5*slide)
+   p.position.set(-defender.x*(1-end)+end*(dx*(d-1)+dz*offset),slide*.36,-defender.y*(1-end)+end*(dz*(d-1)-dx*offset))
+   p.rotation.order='YXZ';p.rotation.y=Math.atan2(side*dz,-side*dx);p.rotation.x=-1.48*slide
+   p.children[0].visible=slide===0
+   stride(p,q)
+   for(const arm of p.arms)arm.rotation.x=PI*slide
+   cam.position.set(b.x-dx*3+side*dz*4,b.y+1.25,b.z-dz*3-side*dx*4)
+   cam.lookAt(b.x,b.y+.48,b.z)
+  }
+ }else if(shot?.nearest){
+  const f=shot.nearest,p=f.obj
+  p.position.set(-f.x+(f.x-shot.x)*u,0,-f.y+(f.y-shot.y)*u)
+  stride(p,q*(1-.5*u))
+  if(caught){
+   const grab=clamp((u-.45)/.55)
+   p.rotation.y=Math.atan2(dx,dz)
+   p.frontLeg.rotation.x=p.backLeg.rotation.x=0
+   p.arms.forEach((arm,i)=>{arm.rotation.order='XZY';arm.rotation.x=1.5*grab;arm.rotation.z=(i?-1:1)*.48*grab})
+   b.y=b.y*(1-grab)+1.4*grab
+   b.x-=dx*.54*grab;b.z-=dz*.54*grab
+  }
+  cam.position.set(p.position.x-dx*(5-2*pct)+dz*1.2,1.65,p.position.z-dz*(5-2*pct)-dx*1.2)
+  cam.lookAt(p.position.x,1.1,p.position.z)
+ }else{
+  cam.position.set(2.8,1.2,-1+u*2);cam.lookAt(0,.65,bowled?.65:1.6)
+  if(bowled){
+   const fall=clamp((u-.27)*2)
+   wickets3D.forEach((w,i)=>{
+    w.rotation.x=fall*(1.45+i*.1)
+    w.position.z=.65+fall*(.33+i*.15)
+    w.position.y=i===3?.79*(1-fall)+3.5*fall*(1-fall):.39*(1-fall)+.04*fall
+   })
+  }
+ }
+ if(running){
+  man.visible=false
+  const count=Math.min(last-.0001,pct*last/.9)
+  runners.forEach((p,i)=>{
+   p.visible=true
+   const forward=(Math.floor(count)+i)%2===0
+   const step=count%1
+   p.position.z=-20*(forward?step:1-step)
+   p.rotation.y=forward?0:PI
+   stride(p,q*last*.95)
+  })
+  cam.position.set(Math.max(12,12/(cam.aspect*Math.tan(cam.fov*PI/360))),4.8,-10+Math.sin(q)*2)
+  cam.lookAt(0,.7,-10)
+ }
+ if(!announced&&pct>=(bowled?.24:running?.68:.73))announce()
+ cam.updateProjectionMatrix()
+}
+
 function resolve(t,timeout=false){let err=Math.abs(t-1),perfect=err<=windowSize
 ring.visible=false
 const poor=high&&length==='Yorker'||!high&&length==='Bouncer'
@@ -406,13 +574,15 @@ contactMade=!missed;caught=contactMade&&last==='W'
 const feedback=missed?(timeout?(held?'Release sooner':'No swing detected'):gap>=3?'Out of reach':t<1?'Swung too early':'Swung too late'):caught?'Caught in the field':last===6?'Cleared the rope':last===4?'Through the gap':poor?'Wrong shot for length':gap===2?'Stretched for it':shot.d>25?'Stopped in the deep':'Fielded inside the ring'
 if(last==='W')wickets++;else runs+=last
 balls.push(last);board();state='result';hit=performance.now();dir=-aim*.85;contact=t
-tone(last==='W'?125:540,.18);ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),feedback,target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress())}
+tone(last==='W'?125:540,.18);ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),feedback,target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress());beginReplay()}
 function act(){if(modal.open||mapDialog.open)return
 if(!audio&&window.AudioContext)audio=new AudioContext()
+if(audio?.state==='suspended')audio.resume()
 if(state==='ready'){state='flight';start=performance.now();delivery();el('pin').style.left='0';ui(swipe?'SWIPE':'SWING',plan,swipe?'Swipe and release in green':'Tap or press Space in green');tone(320)}
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-550)/duration))}
 
 onkeydown=e=>{
+if(state==='result'){e.preventDefault();if(!e.repeat&&['Space','Enter','Escape'].includes(e.code))finishReplay();return}
 if(e.code==='KeyM'&&!e.repeat){toggleMap();return}
 if(mapDialog.open)return
 if(!modal.open&&['KeyQ','KeyE'].includes(e.code))shift(crease+(e.code==='KeyQ'?-1:1))
@@ -437,24 +607,18 @@ track.className=Math.abs(t-1)<=windowSize?"active":""
 if(t>=(swipe?1.32:Math.min(1.31,1/spot)))resolve(1.32,true)}
 if(state==='result'){
 bat.position.x= .44+reach;bat.rotation.x=.1+Math.min(1,q*4)*(high?2.9:2.3);bat.rotation.z=.62-Math.min(1,q*5)*1.3
-ball.visible=true
-if(!contactMade)ball.position.set(landing,Math.max(.12,height-q*.5),-.45+q*5)
-else {
- const u=Math.min(1,q/1.15)
- ball.position.set(landing*(1-u)-shot.x*u,Math.max(height*(1-u*9),elevation(shot.d*u,shot.carry,high)),-.45*(1-u)-shot.y*u)
- if(shot.nearest){
-  const f=shot.nearest
-  f.obj.position.set(-f.x+(f.x-shot.x)*u,0,-f.y+(f.y-shot.y)*u)
- }
-}
-if(q>1.35){if(target&&runs>=target||wickets===2||balls.length===6){state='end';popup(true)}else ready()}}
+if(q>=replayLength){finishReplay();return}
+playReplay(Math.max(0,q))
+effects(now)
+R.render(S,replayCam)
+return}
 const lean=backFoot?1:-1
 man.position.z+=((lean*.13)-man.position.z)*.22
 man.frontLeg.rotation.x+=((backFoot?.06:.39)-man.frontLeg.rotation.x)*.22
 man.backLeg.rotation.x+=((backFoot?-.39:-.06)-man.backLeg.rotation.x)*.22
 man.rotation.x+=(lean*.065-man.rotation.x)*.22
 man.position.y=-.027
-R.render(S,C)}
+effects(now);R.render(S,C)}
 restart();requestAnimationFrame(frame)
 if(window.ResizeObserver){
  const layoutObserver=new ResizeObserver(()=>{
