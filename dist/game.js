@@ -1285,27 +1285,28 @@ const lean=backFoot?1:-1
 man.position.z+=((lean*.13)-man.position.z)*.22
 effects(now);R.render(S,C)}
 const cover=el('cover')
-const themeToggle=el('themeToggle'),themePanel=el('themePanel')
-function coverMusic(on){
- if(on&&!cover.open)return
- const player=el('themePlayer')
- if(on){
-  const frame=document.createElement('iframe')
-  frame.title='IPL all team top players song — Homan stunts on YouTube'
-  frame.allow='autoplay; encrypted-media'
-  frame.referrerPolicy='strict-origin-when-cross-origin'
-  frame.src='https://www.youtube-nocookie.com/embed/EVy2qx8ED5Y?autoplay=1&playsinline=1&rel=0&loop=1&playlist=EVy2qx8ED5Y'
-  player.append(frame)
- }else player.innerHTML=''
- themePanel.hidden=!on
- themeToggle.textContent=on?'■ Stop music':'♫ Start music'
- themeToggle.setAttribute('aria-expanded',String(on))
+const themeToggle=el('themeToggle'),openingTrack=el('openingTrack')
+function syncCoverSound(){
+ themeToggle.textContent=openingTrack.paused?'♫ Play music':'Ⅱ Pause music'
 }
-themeToggle.onclick=()=>coverMusic(themePanel.hidden)
-cover.oncancel=e=>{e.preventDefault();if(!themePanel.hidden)coverMusic(false)}
+function coverMusic(on){
+ if(on&&cover.open){
+  openingTrack.volume=levels.master*levels.music/10000
+  openingTrack.play().catch(syncCoverSound)
+ }else openingTrack.pause()
+ syncCoverSound()
+}
+openingTrack.onplay=openingTrack.onpause=syncCoverSound
+themeToggle.onclick=()=>coverMusic(openingTrack.paused)
+cover.onclick=e=>{
+ if(e.target.closest('button,a'))return
+ if(openingTrack.paused)coverMusic(true)
+}
+cover.oncancel=e=>{e.preventDefault();coverMusic(false)}
 el('letsPlay').onclick=()=>{
  if(!cover.open)return
  coverMusic(false)
+ openingTrack.currentTime=0
  cover.close()
  restart()
  requestAnimationFrame(frame)
