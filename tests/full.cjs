@@ -41,7 +41,13 @@ function bowlOver(){
  for(let i=0;i<18&&bowling;i++){
   if(i)window.onpointerdown(press())
   el('bMode').selectedIndex=i%3
-  frame(clock);ok(!el('bGo').hidden);window.onpointerdown(press())
+  frame(clock);ok(!el('bGo').hidden)
+  ok(!el('bDrawer').hidden&&el('bSetup').hidden)
+  el('bToggle').onclick();ok(!el('bSetup').hidden)
+  el('bToggle').onclick();ok(el('bSetup').hidden)
+  el('bToggle').onclick()
+  window.onpointerdown(press())
+  ok(el('bDrawer').hidden&&el('bSetup').hidden)
   ok.equal(el('bGuide').hidden,i%3!==2)
   releaseAt(.5)
   frame(clock)

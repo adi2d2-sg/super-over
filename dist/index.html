@@ -54,16 +54,19 @@ nav{display:grid;grid-template-columns:repeat(2,min(42vw,180px));gap:6px}nav but
   <div id="tossActions"><button id="tossA"></button><button id="tossB"></button></div>
  </div>
 </dialog>
-<link rel=stylesheet href="match.css?v=39">
+<link rel=stylesheet href="match.css?v=40">
 <span id="venueName" hidden></span><dialog id="hub"></dialog>
 <div id="defend" hidden>
 <div id="bTop"><button id="bMenu">☰ Menu</button><div id="bScore"></div><button id="bSound">Sound</button></div>
-<div id="bSetup">
+<div id="bDrawer">
+<button id="bToggle" aria-controls="bSetup" aria-expanded="false" aria-label="Bowling setup"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><g fill="#081c39"><circle cx="8" cy="6" r="2.5"/><circle cx="16" cy="12" r="2.5"/><circle cx="9" cy="18" r="2.5"/></g></svg>Setup</button>
+<div id="bSetup" hidden>
 <select id="bMode" aria-label="Control"><option>Classic</option><option>Precision</option><option selected>Swipe</option></select>
 <select id="bSide" aria-label="Approach"><option>Over wicket</option><option>Around wicket</option></select>
 <select id="bVariation" aria-label="Variation"></select>
 <select id="bSpeed" aria-label="Pace"><option>Stock pace</option><option>Max pace</option><option>Easy pace</option></select>
 <button id="bField">Field</button><button id="bIntel">Batter info</button>
+</div>
 </div>
 <div id="bRead"><small id="bWho"></small><h2 id="bAim"></h2><div id="bDetails"></div></div>
 <div id="bBottom">
@@ -75,4 +78,4 @@ nav{display:grid;grid-template-columns:repeat(2,min(42vw,180px));gap:6px}nav but
  <strong id="bPrompt">Swipe up</strong>
 </div><div id="bHint"><div id="bTip"></div><div id="bBar" hidden><span id="bPulse" aria-hidden="true">♥</span><span id="bPin"></span></div></div><button id="bGo">BOWL</button></div>
 </div>
-<script src=three.min.js></script><script src="game.js?v=38"></script></html>
+<script src=three.min.js></script><script src="game.js?v=40"></script></html>

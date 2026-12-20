@@ -75,3 +75,11 @@ body.bowling{touch-action:none}
  #bGuide svg{animation:swipeHint .85s ease-in-out infinite}
  @keyframes swipeHint{0%,100%{opacity:.68;transform:translateY(4%)}65%{opacity:1;transform:translateY(-7%)}}
 }
+#bDrawer{position:absolute;top:max(68px,15%);left:2%;width:96%;z-index:2}
+#bDrawer[hidden],#bSetup[hidden]{display:none!important}
+#defend #bToggle{display:flex;width:auto;align-items:center;gap:6px;background:#081c39f5;border:1px solid #ffffff50;border-radius:12px;padding:0 12px;height:44px;font-size:13px;box-shadow:0 3px 8px #03133733}
+#bToggle svg{color:#dcff43}
+#defend #bToggle[aria-expanded=true]{color:#dcff43;border-color:#dcff43}
+#bDrawer #bSetup{top:calc(100% + 6px);left:0;max-height:min(56vh,calc(100dvh - 212px))}
+@media(orientation:portrait){#bDrawer #bSetup{width:100%}}
+@media(orientation:landscape) and (max-height:520px){#bDrawer{top:54px}#defend #bToggle{height:36px}#bDrawer #bSetup{max-height:calc(100dvh - 165px)}}

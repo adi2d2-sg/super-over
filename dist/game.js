@@ -1732,7 +1732,7 @@ function prepare(){
  $('sound').textContent=muted?'Unmute':'Sound'
  $('who').textContent=drill?'TARGET PRACTICE':striker.name+' · '+(striker.hand===1?'LHB':'RHB')
 
- $('setup').hidden=false;$('speed').hidden=mode.selectedIndex!==0
+ $('drawer').hidden=false;$('speed').hidden=mode.selectedIndex!==0
  $('bar').hidden=true
  $('read').hidden=false;marks[1].visible=false
  wickets3D.forEach(w=>w.rotation.x=0)
@@ -1781,7 +1781,8 @@ function beginRun(now){
  unlock();bouncedAt=false;swings=-1;phase='run';aimID=null;startTime=now;goal=.68+Math.random()*.15
  approachMs=goal*1950
  width=mode.selectedIndex===1?.07-(goal-.68)*.19:.065
- $('setup').hidden=$('read').hidden=true;$('bar').hidden=false
+ showSetup(false)
+ $('drawer').hidden=$('read').hidden=true;$('bar').hidden=false
  setMeter($('bar'),goal,width)
  $('bar').style.setProperty('--cutoff',swipeCutoff*100+'%')
  $('bar').setAttribute('data-mode',isSwipe()?'swipe':'standard')
@@ -1901,6 +1902,15 @@ function after(){
  }
  review(o.reason|| (o.result?o.result+' runs':'Dot ball'))
 }
+function showSetup(open){
+ $('setup').hidden=!open
+ $('toggle').setAttribute('aria-expanded',String(open))
+}
+showSetup(false)
+$('toggle').onclick=()=>showSetup($('setup').hidden)
+$('drawer').onkeydown=e=>{
+ if(e.key==='Escape'){showSetup(false);$('toggle').focus()}
+}
 variation.onchange=target
 for(const item of [side,mode])item.onchange=prepare
 function startSwipe(e,now){
@@ -1918,7 +1928,7 @@ window.onpointerdown=e=>{
    beginRun(now)
    if(mode.selectedIndex===2)startSwipe(e,now)
    if(mode.selectedIndex===1)gesture={id:e.pointerId}
-  }else if(e.target===R.domElement){aimID=e.pointerId;aim(e)}
+  }else if(e.target===R.domElement){showSetup(false);aimID=e.pointerId;aim(e)}
  }else if(phase==='run'&&!pendingRelease){
   if(mode.selectedIndex===0)release(now)
   if(mode.selectedIndex===2)startSwipe(e,now)
