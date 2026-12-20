@@ -126,3 +126,5 @@ body.bowling{touch-action:none}
  #defend #bSpeed{margin:9px 0}
  #defend #bBottom:has(#bLab:not([hidden])) #bGo{padding:8px}
 }
+.voiceRow{display:flex;gap:7px;margin:8px 0;flex-wrap:wrap}
+#hub .voiceRow button,#mixer .voiceRow button{background:#152f4a;color:#eaf6ff;font:bold 13px Arial;border:1px solid #54708d;border-radius:10px;padding:10px;flex:auto;margin:0;width:auto}

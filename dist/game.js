@@ -682,7 +682,69 @@ el('buzzChoice').hidden=!window.navigator?.vibrate
 // Decode samples once per page. A missing clip falls back to the procedural kit.
 const clips={},channels={},levels={master:80,match:90,crowd:58,music:55}
 let ambience=null,releaseSound=false
+// Commentary stays independent of the audio graph and game random number stream.
+const calls={
+ 0:['No run there.','A dot ball.'],1:['They take one.','Just a single.'],
+ 2:['They’re back for two.'],3:['They’ve squeezed in three!'],
+ 4:['That’s raced away for four!','Finds the boundary!'],
+ 6:['All the way for six!','That’s cleared the rope!'],
+ Bowled:['Bowled him!'],Caught:['In the air… taken!'],
+ 'Caught behind':['An edge, and the keeper takes it!'],'Caught & bowled':['Caught and bowled!'],
+ LBW:['Up goes the finger! L B W!'],Stumped:['Stumped!'],'Run out':['Run out!'],
+ Wide:['That’s a wide.'],'No-ball':['No-ball! Free hit coming up.']
+}
+const callIndex={}
+let commentary=true,narration=null
+try{commentary=localStorage.getItem('commentary')!=='off'}catch{}
+function quiet(){
+ if(!narration)return
+ narration=null
+ try{window.speechSynthesis.cancel()}catch{}
+}
+function narrator(){
+ try{
+  const voices=window.speechSynthesis.getVoices()
+  return ['en-IN','en-GB','en'].map(lang=>voices.find(v=>v.lang.replace('_','-').toLowerCase().split('-').slice(0,lang.split('-').length).join('-')===lang.toLowerCase())).find(Boolean)
+ }catch{return null}
+}
+function speak(line,preview=false){
+ if((!commentary&&!preview)||muted||document.hidden||!levels.master)return false
+ try{
+  const synth=window.speechSynthesis
+  if(!synth||!window.SpeechSynthesisUtterance)return false
+  quiet()
+  const u=new window.SpeechSynthesisUtterance(line),voice=narrator()
+  if(voice)u.voice=voice
+  u.lang=voice?.lang||'en-IN'
+  u.volume=levels.master/100;u.rate=1.06
+  narration=u
+  u.onend=u.onerror=()=>{if(narration===u)narration=null}
+  synth.speak(u)
+  return true
+ }catch{narration=null;return false}
+}
+function callPlay(key){
+ const lines=calls[key]
+ if(!lines)return
+ const index=callIndex[key]||0
+ if(speak(lines[index]))callIndex[key]=(index+1)%lines.length
+}
+function wireVoice(toggle,preview){
+ const label=()=>toggle.textContent='Commentary · '+(commentary?'On':'Off')
+ label()
+ toggle.onclick=()=>{
+  commentary=!commentary
+  if(!commentary)quiet()
+  try{localStorage.setItem('commentary',commentary?'on':'off')}catch{}
+  label()
+ }
+ preview.onclick=()=>{
+  preview.textContent=muted||!levels.master?'Sound is muted':speak('Welcome to Super Over. All the way for six!',true)?'Replay voice':'Voice unavailable'
+ }
+}
+wireVoice(el('voiceToggle'),el('voicePreview'))
 function volume(){
+ if(muted||document.hidden||!levels.master)quiet()
  if(!channels.master)return
  for(const key in levels){
   const value=key==='master'&&(muted||document.hidden)?0:levels[key]/100
@@ -978,6 +1040,7 @@ function noise(seconds,frequency,volume,attack,delay=0,bus="match"){
 }
 function announce(){
  announced=true;banner.hidden=false
+ callPlay(last==='W'?(specialOut||(caught?'Caught':'Bowled')):last)
  if(caught&&!muted&&!playClip('glove',1.05,.85,'match',false,aim*.78)){noise(.12,1100,.95,.006);tone(175,.11)}
  if(last==='W'&&!caught&&!specialOut&&!sample('stumps',1.05,1.06)){noise(.19,2400,.72,.003);tone(310,.14)}
  if(last!==0){
@@ -1079,6 +1142,7 @@ function clearEnding(){
 }
 function ending(){
  clearEnding()
+ speak(tied?'Scores level! We go again.':runs>opponent?'You’ve won the Super Over!':'The opposition takes the Super Over.')
  if(tied){
   scorePhrase([[0,60,2,.105],[1,67,2,.09],[2,69,3,.08]],.25,endingNotes)
   el('stopTune').hidden=!endingNotes.length
@@ -1288,7 +1352,7 @@ window.addEventListener?.('pointerdown',()=>{
 },{once:true})
 function act(){if(modal.open||mapDialog.open)return
 unlock()
-if(state==='ready'){state='flight';start=performance.now();delivery();prepareRelease();el('pin').style.left='0';ui(swipe?'SWIPE':'SWING',plan,swipe?'Swipe and release in green':'Tap or press Space in green');stadium()}
+if(state==='ready'){quiet();state='flight';start=performance.now();delivery();prepareRelease();el('pin').style.left='0';ui(swipe?'SWIPE':'SWING',plan,swipe?'Swipe and release in green':'Tap or press Space in green');stadium()}
 else if(state==='flight')resolve(Math.min(1.32,(performance.now()-start-approachMs)/duration))}
 
 onkeydown=e=>{
@@ -1390,7 +1454,10 @@ let gameType='legacy',bowling=null,specialOut='',practiceBalls=0,netLength=-1,fr
 let squad=[],defence,session,aiLog=[],career={faced:0,conceded:0,bowled:0,sixes:0,fours:0,dots:0,games:0,wins:0,runs:0,wickets:0,best:0,xp:0,streak:0,badges:[]}
 try{Object.assign(career,JSON.parse(localStorage.getItem('superOverCareer')||'{}'))}catch{}
 function panel(kicker,title,html,buttons){
+ const voiceControls=kicker==='PLAY'||kicker==='BOWLING'
+ if(voiceControls)html+='<div class="voiceRow"><button id="menuVoice"></button><button id="menuPreview">Preview voice</button></div>'
  hub.innerHTML='<small>SUPER OVER &nbsp; / &nbsp; '+kicker+'</small><h2>'+title+'</h2>'+html+'<div class="actions">'+buttons.map(([name,,primary],i)=>'<button data-do="'+i+'" class="'+(primary?'primary':'')+'">'+name+'</button>').join('')+'</div>'
+ if(voiceControls)wireVoice(el('menuVoice'),el('menuPreview'))
  hub.onclick=e=>{
   const btn=e.target.closest('[data-do]')
   if(btn)buttons[+btn.dataset.do][1]()
@@ -1404,6 +1471,7 @@ function selectBox(id,title,items,pick=0){
  return '<label>'+title+'<select id="'+id+'">'+items.map((v,i)=>'<option '+(pick===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
 }
 function mainMenu(){
+ quiet()
  modal.close();mapDialog.close();toss.close();clearEnding();stopGesture()
  if(bowling)bowling.destroy()
  introStart=null;el('intro').hidden=true
@@ -1461,6 +1529,7 @@ function awards(){
 }
 el('home').onclick=mainMenu
 function launchMode(type){
+ quiet()
  closeHub();clearEnding();chooseGround();gameType=type;round=1;tied=false;aiLog=[];squad=[];specialOut=''
  if(type==='full'||type==='legacy')return restart()
  if(type==='bat')return begin(1,false)
@@ -1834,6 +1903,7 @@ function runMarker(t){
  $('bar').className=locked?'active':''
 }
 function beginRun(now){
+ quiet()
  pendingRelease=null
  unlock();bouncedAt=false;swings=-1;phase='run';aimID=null;startTime=now;goal=.68+Math.random()*.15
  approachMs=goal*runMs
@@ -1909,6 +1979,7 @@ function finish(){
   if(!drill){
    o.result=o.extra==='Wide'?'Wd':'Nb';opponent++;aiBalls.push(o.result)
    if(o.extra==='No-ball')freeHit=true
+   if(!defence||opponent<defence)callPlay(o.extra)
   }
   log.push(o);stats()
   if(!drill&&defence&&opponent>=defence)return endBowling()
