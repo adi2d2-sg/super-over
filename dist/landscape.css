@@ -269,3 +269,30 @@ body.tossing > :not(canvas):not(#toss){visibility:hidden}
  #coverTitle span{display:inline;font-size:1em}
  #letsPlay{width:min(68%,340px);font-size:min(6vw,4vh)}
 }
+
+/* Match the illustration's object-fit crop, including portrait mode. */
+.posterFX{display:none;position:absolute;inset:0;overflow:hidden;pointer-events:none;container-type:size;mix-blend-mode:screen}
+.posterField{position:absolute;width:max(100cqw,177.683cqh);height:max(100cqh,56.28cqw);left:72%;top:26%;transform:translate(-72%,-26%)}
+@media(max-aspect-ratio:6/5){
+ .posterFX{height:62%;mask-image:linear-gradient(black 80%,transparent)}
+ .posterField{left:97%;top:50%;transform:translate(-97%,-50%)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #cover[open] .posterFX{display:block}
+ .lamp,.sunBloom{position:absolute;width:19%;aspect-ratio:1;left:41.4%;top:49%;translate:-50% -50%;background:radial-gradient(ellipse 50% 2%,#fff,#ffdea500),radial-gradient(circle,#fff9cc 2%,#ffbd62aa 12%,#ff864f33 38%,transparent 70%);animation:stadiumGlow 3.8s ease-in-out infinite alternate}
+ .rightLamp{left:97.7%;top:45.8%;animation-delay:-3s}
+ .sunBloom{left:47.7%;top:65.7%;width:32%;background:radial-gradient(circle,#ffab5d99,#ff682944 25%,transparent 66%);animation-duration:5.5s}
+ .skyBeam{position:absolute;bottom:51%;left:32.4%;width:18%;height:80%;transform-origin:50% 100%;background:linear-gradient(90deg,transparent,#a9cdff44,transparent);clip-path:polygon(0 0,100% 0,53% 100%,47% 100%);animation:skySweep 8s ease-in-out infinite alternate}
+ .farBeam{animation-delay:-6s;animation-duration:10s;opacity:.65}
+ .standsLights{position:absolute;inset:0;animation:pixelRise 6s linear infinite;background:radial-gradient(circle at 12% 78%,#fff 1px,transparent 3px),radial-gradient(circle at 28% 75%,#ffba56 2px,transparent 4px),radial-gradient(circle at 38% 66%,#ffec94 1px,transparent 3px),radial-gradient(circle at 22% 62%,#ffeb9f 1px,transparent 3px),radial-gradient(circle at 68% 82%,#ffd772 1px,transparent 3px),radial-gradient(circle at 89% 85%,#fff1ad 2px,transparent 4px)}
+ .standsLights:after,.standsLights:before{content:"";position:absolute;inset:0;background:inherit;animation:pixelRise 4s linear -2s infinite}
+ .standsLights:after{animation-duration:7s;animation-delay:-5s}
+ #cover[open] #coverTitle{animation:logoEntry .68s cubic-bezier(.18,.86,.28,1.16) both}
+ #letsPlay{position:relative;overflow:hidden}
+ #letsPlay:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#fff9 48%,transparent 65%);animation:playShine 4.6s ease-in-out infinite;pointer-events:none}
+}
+@keyframes stadiumGlow{from{opacity:.25;transform:scale(.75)}to{opacity:1;transform:scale(1.2)}}
+@keyframes skySweep{from{transform:rotate(-53deg)}to{transform:rotate(16deg)}}
+@keyframes pixelRise{0%{opacity:0;transform:translate(0,5%)}25%,60%{opacity:1}100%{opacity:0;transform:translate(6%,-23%)}}
+@keyframes logoEntry{from{opacity:0;transform:translateX(-35%) skew(-19deg) scale(.87)}to{opacity:1;transform:skew(-10deg)}}
+@keyframes playShine{0%,65%{transform:translateX(-110%)}92%,100%{transform:translateX(110%)}}
