@@ -1753,12 +1753,17 @@ const cue=new T.Mesh(new T.RingGeometry(.69,1,48),new T.MeshBasicMaterial({
 cue.visible=false;cue.renderOrder=100;S.add(cue)
 let missedRelease=null
 function inGreen(t){return Math.abs(t-goal)<=width+1e-9}
+let footerTop
 function runMarker(t){
  const ring=cue,locked=inGreen(t)&&!missedRelease
  const delta=missedRelease?.t??t
- const distance=locked?0:delta<goal?-clamp((goal-width-delta)/(goal-width)):clamp((delta-goal-width)/(1-goal-width))
+ // Interpolate in screen space so the broadcast camera cannot reverse the approach.
+ const target=marks[0].position.clone().project(C)
+ const bottom=1-2*(footerTop-clamp(innerHeight*.03,12,24)-10)/innerHeight
+ const approach=clamp(delta/(goal-width))
+ target.y=bottom+(target.y-bottom)*approach**1.4+.15*clamp((delta-goal-width)/(1-goal-width))
  ring.visible=true
- ring.position.set(x+direction*distance*.83,.065,.65-d-distance*3.2)
+ ring.position.copy(target.unproject(C))
  ring.quaternion.copy(C.quaternion)
  const depth=-ring.position.clone().applyMatrix4(C.matrixWorldInverse).z
  const radius=clamp(innerHeight*.03,12,24)*(locked?.8:1)
@@ -1775,9 +1780,11 @@ function beginRun(now){
  setMeter($('bar'),goal,width)
  const left=6-log.filter(o=>!o.extra).length
  runBpm=drill?70:left===1?150:left===2?120:aiWickets||(defence&&defence-opponent<=left*2)?95:70
- $('pin').style.left='0%';runMarker(0)
+ $('pin').style.left='0%'
  go.textContent=['RELEASE','LET GO','SWIPE ↑'][mode.selectedIndex]
  $('tip').textContent=['Tap when the red ring meets the target','Let go when the red ring meets the target','Swipe up and lift as the rings align'][mode.selectedIndex]
+ footerTop=el('bBottom').getBoundingClientRect().top
+ runMarker(0)
 }
 function calculate(t,power,drift,curve){
  const k=style(),v=variation.selectedIndex,hand=arm.selectedIndex?-1:1
@@ -1880,21 +1887,24 @@ function after(){
 }
 variation.onchange=target
 for(const item of [side,mode])item.onchange=prepare
+function startSwipe(e,now){
+ e.preventDefault?.()
+ try{e.target.setPointerCapture(e.pointerId)}catch{}
+ gesture={id:e.pointerId,x:e.clientX,y:e.clientY,at:now,path:[]}
+}
 window.onpointerdown=e=>{
- if(state!=='bowl'||hub.open||!e.isPrimary||e.target.closest('select,#bMenu,#bField,#bIntel,#bSound'))return
+ if(state!=='bowl'||hub.open||e.isPrimary===false||e.target.closest('select,#bMenu,#bField,#bIntel,#bSound'))return
  const now=performance.now()
  if(phase==='aim'){
   if(e.target===go){
-   go.setPointerCapture(e.pointerId)
+   if(mode.selectedIndex!==2)try{go.setPointerCapture(e.pointerId)}catch{}
    beginRun(now)
+   if(mode.selectedIndex===2)startSwipe(e,now)
    if(mode.selectedIndex===1)gesture={id:e.pointerId}
   }else if(e.target===R.domElement){aimID=e.pointerId;aim(e)}
  }else if(phase==='run'&&!missedRelease){
   if(mode.selectedIndex===0)release(now)
-  if(mode.selectedIndex===2){
-   e.target.setPointerCapture(e.pointerId)
-   gesture={id:e.pointerId,x:e.clientX,y:e.clientY,at:now,path:[]}
-  }
+  if(mode.selectedIndex===2)startSwipe(e,now)
  }else if(phase==='review'&&e.target===go){
   prepare()
  }
@@ -1902,7 +1912,13 @@ window.onpointerdown=e=>{
 window.onpointermove=e=>{
  if(hub.open)return
  if(aimID===e.pointerId)aim(e)
- if(gesture?.id===e.pointerId&&gesture.path)gesture.path.push([e.clientX,e.clientY])
+ if(gesture?.id===e.pointerId&&gesture.path){
+  const g=gesture
+  if(!g.path.length&&Math.abs(g.y-e.clientY)<5)return
+  if(!g.path.length)g.at=performance.now()
+  g.path.push([e.clientX,e.clientY])
+  if(g.y-e.clientY>=10)go.textContent='LIFT ↑'
+ }
 }
 window.onpointerup=e=>{
  if(e.pointerId===aimID)aimID=null
@@ -1910,7 +1926,7 @@ window.onpointerup=e=>{
  const g=gesture,now=performance.now();gesture=null
  if(!g.path)return release(now)
  const dy=g.y-e.clientY,dx=e.clientX-g.x
- if(dy<12){$('tip').textContent='Swipe upwards to release';return}
+ if(dy<10){go.textContent='SWIPE ↑';$('tip').textContent='Swipe upwards to release';return}
  let curve=0
  for(const [px,py] of g.path){
   const delta=(px-g.x-dx*(g.y-py)/dy)/dy
@@ -1918,7 +1934,10 @@ window.onpointerup=e=>{
  }
  release(now,-clamp(dx/dy,-1,1)*.75,clamp(curve*4,-1,1),clamp(dy/Math.max(60,now-g.at)/1.2))
 }
-window.onpointercancel=()=>{gesture=null;aimID=null}
+window.onpointercancel=e=>{
+ if(gesture?.id===e.pointerId)gesture=null
+ if(aimID===e.pointerId)aimID=null
+}
 document.onvisibilitychange=()=>{if(document.hidden&&phase==='run'&&!missedRelease)prepare()}
 function tick(now){
  const t=(now-startTime)/1950

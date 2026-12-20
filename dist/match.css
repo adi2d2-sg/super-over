@@ -49,3 +49,4 @@ body.bowling canvas{z-index:0;touch-action:none}
 #hub button:focus-visible,#defend button:focus-visible{outline:3px solid white}
 @media(orientation:landscape) and (max-height:520px){.results #home{grid-column:2;grid-row:6}#hub{padding:12px 20px}#hub .cards{margin:7px 0}#hub .actions{margin-top:7px}}
 @media(orientation:landscape) and (max-height:390px){#bSetup{grid-template-columns:1fr 1fr;width:31%;max-width:none}#defend #bSetup>*{font-size:11px;padding:7px 1px}#bSetup #bVariation{grid-column:1/-1}}
+body.bowling{touch-action:none}

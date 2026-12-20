@@ -18,10 +18,15 @@ function releaseAt(fraction){
  const marker=S.children.find(o=>o.geometry?.type==="RingGeometry"&&o.material.color.getHex()===0xff2238&&o.visible)
  ok(marker,"Missing red ring at end of run-up frame")
  const from=marker.position.clone()
+ const bottom=from.clone().project(C)
+ ok(bottom.y<-.4)
+ frame(clock+450)
+ ok(marker.position.clone().project(C).y>bottom.y)
  clock+=1950*(center+radius*(2*fraction-1))/100
  frame(clock)
  ok(marker.visible&&marker.position.distanceTo(from)>.1)
  const projected=marker.position.clone().project(C)
+ ok(projected.y>bottom.y)
  ok(Math.abs(projected.x)<1&&Math.abs(projected.y)<1)
  ok.equal(marker.material.color.getHex(),fraction>=0&&fraction<=1?0xffffff:0xff2238)
  ok.equal(bar.className,fraction>=0&&fraction<=1?'active':'')
@@ -38,8 +43,17 @@ function bowlOver(){
   frame(clock);window.onpointerdown(press())
   releaseAt(.5)
   frame(clock)
-  if(i%3!==1)window.onpointerdown(press())
+  if(i%3===0)window.onpointerdown(press())
+  if(i%3===2){
+   if(i===2&&defence){
+    window.onpointerup(press())
+    window.onpointerdown({...press(),target:{closest:()=>null}})
+   }
+   window.onpointermove(press(190))
+   ok.equal(el('bGo').textContent,'LIFT ↑')
+  }
   window.onpointerup(press(120))
+  ok(el('bBar').hidden)
   frame(clock+300)
  ok(!S.children.some(o=>o.renderOrder===100&&o.visible))
  clock+=3000;frame(clock)
