@@ -1682,25 +1682,82 @@ const trail=Array.from({length:12},(_,i)=>box(S,0xffdddd,0,0,0,.05-i*.003,.05-i*
 const guide=Array.from({length:12},()=>box(S,0xfffce6,0,0,0,.045,.045,.045,orb))
 function predict(){
  const previous=shot
- shot=calculate(goal??0, .68,0,0)
+ shot=calculate(goal??0,0,0)
  guide.forEach((dot,i)=>dot.position.copy(position(1-d/20.65*(11-i)/12)))
  shot=previous
 }
-const mode=$('mode'),side=$('side'),variation=$('variation'),go=$('go')
+const mode=$('mode'),side=$('side'),variation={selectedIndex:0,get value(){return choices[style()][this.selectedIndex]}},go=$('go')
 let direction=1,phase='aim',x=0,d=5,log=[],startTime,goal,width,gesture,aimID,shot,releaseTime,progress=0
 const style=()=>kind.selectedIndex
-const levels=[[124,155],[100,134],[68,99]]
-const choices=[['Stock','Inswing','Outswing','Slower ball','Cross seam','Knuckleball'],['Stock','Inswing','Outswing','Slower ball','Off cutter','Leg cutter'],['Off break','Leg break','Arm ball','Googly','Top spin','Faster one']]
+// Min, natural low/high, max for speed and revolutions.
+const profiles=[[80,130,145,160,400,800,1200,1800],[70,100,120,130,400,900,1400,2000],
+ [60,75,90,110,800,1600,2200,2800],[60,70,85,105,800,1800,2500,3200]]
+const [min,lo,hi,max,minR,loR,hiR,maxR]=profiles[style()+session.spin]
+const slider=$('speed'),leather=$('leather')
+let rpm=(loR+hiR)/2,runMs=2200,drag=null
+const risk=(n,a,b,c,d)=>Math.max(0,(b-n)/(b-a),(n-c)/(d-c))
+function refreshGrip(){
+ const v=variation.selectedIndex
+ const angle=[[0,-22,22,45,90,-65],[0,-22,22,45,-55,55],[35,-35,0,-62,90,15]][style()][v]*(session.arm?-1:1)
+ $('spin').style.transform='rotate('+angle+'deg)'
+ $('thread').style.animationDuration=1200/rpm+'s'
+ $('thread').style.animationDirection=angle<0?'reverse':'normal'
+ $('delivery').textContent=variation.value
+ $('rpm').textContent=rpm.toLocaleString('en-US')
+ $('kph').textContent=slider.value
+ runMs=Math.round(2200-1000*risk(+slider.value,min,lo,hi,max)-350*risk(rpm,minR,loR,hiR,maxR))
+ $('range').textContent='Natural '+lo+'–'+hi+' · '+(runMs/1000).toFixed(2)+'s'
+ $('bar').style.setProperty('--run-ms',runMs)
+ target()
+}
+function cycle(){
+ variation.selectedIndex=(variation.selectedIndex+1)%choices[style()].length
+ refreshGrip()
+}
+function adjust(value){
+ rpm=clamp(Math.round(value/50)*50,minR,maxR)
+ refreshGrip()
+}
+slider.oninput=refreshGrip
+leather.onpointerdown=e=>{
+ if(phase!=='aim'||e.isPrimary===false)return
+ try{leather.setPointerCapture(e.pointerId)}catch{}
+ drag={id:e.pointerId,y:e.clientY,rpm}
+}
+leather.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return
+ const delta=drag.y-e.clientY
+ if(Math.abs(delta)>6)drag.moved=true
+ if(drag.moved)adjust(drag.rpm+delta*(maxR-minR)/180)
+}
+leather.onpointerup=e=>{
+ if(!drag||drag.id!==e.pointerId)return
+ leather.onpointermove(e)
+ if(!drag.moved)cycle()
+ drag=null
+}
+leather.onpointercancel=()=>drag=null
+leather.onclick=e=>{if(e.detail===0&&phase==='aim')cycle()}
+leather.onkeydown=e=>{
+ if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();adjust(rpm+(e.key==='ArrowUp'?50:-50))}
+}
+const choices=[['Upright','Inswing','Outswing','Slower ball','Cross seam','Knuckleball'],['Upright','Inswing','Outswing','Slower ball','Off cutter','Leg cutter'],['Off break','Leg break','Arm ball','Googly','Top spin','Faster one']]
 function options(){
- variation.innerHTML=choices[style()].map(v=>'<option>'+v+'</option>').join('')
+ slider.min=min;slider.max=max;slider.value=Math.round((lo+hi)/2)
+ $('low').textContent=min;$('high').textContent=max
+ const pct=n=>100*(n-min)/(max-min)+'%'
+ slider.style.background='linear-gradient(90deg,#ff4652,#ffcc31 '+pct(lo-5)+',#62fa76 '+pct(lo)+',#62fa76 '+pct(hi)+',#ffcc31 '+pct(hi+5)+',#ff4652)'
+ $('thread').innerHTML=[-14,-10,-6,6,10,14].map(x=>'<path transform="translate('+x+' 0)" d="M100 0Q69 100 100 200"/>').join('')
  variation.selectedIndex=session.kind===2?session.spin:0
- prepare()
+ prepare();refreshGrip()
 }
 function lengthName(v){return v<=0?'Full toss':v<2?'Yorker':v<4?'Full':v<7?'Good length':v<9?'Short':'Bouncer'}
 function target(){
  predict()
  marks[0].position.set(x,.042,.65-d)
  $('aim').textContent=lengthName(d)
+ $('striker').textContent=$('who').textContent
+ $('line').textContent=lengthName(d)+' · '+(Math.abs(x)<.09?'Middle':x>0?'Left':'Right')
  $('details').textContent=['Right','Left'][session.arm]+' arm '+['fast','medium','spin'][session.kind]+' · '+d.toFixed(1)+' m from stumps · '+(Math.abs(x)<.09?'Middle':Math.abs(x).toFixed(2)+' m '+(x>0?'left':'right'))
 }
 
@@ -1732,13 +1789,13 @@ function prepare(){
  $('sound').textContent=muted?'Unmute':'Sound'
  $('who').textContent=drill?'TARGET PRACTICE':striker.name+' · '+(striker.hand===1?'LHB':'RHB')
 
- $('drawer').hidden=false;$('speed').hidden=mode.selectedIndex!==0
+ $('drawer').hidden=false;$('lab').hidden=false
  $('bar').hidden=true
  $('read').hidden=false;marks[1].visible=false
  wickets3D.forEach(w=>w.rotation.x=0)
  go.hidden=false
  go.textContent=mode.selectedIndex===1?'HOLD':'BOWL'
- $('tip').textContent=isSwipe()?'Swipe up in green · Start your stroke before red':'Drag to aim · Miss green = no-ball. '+['Tap Bowl, then tap anywhere in green.','Hold the button to build speed. Let go in green.','Tap Bowl, then swipe up and lift in green. Curve for swing.'][mode.selectedIndex]
+ $('tip').textContent=isSwipe()?'Swipe up in green · Start your stroke before red':'Drag to aim · Miss green = no-ball. '+['Tap Bowl, then tap anywhere in green.','Hold until green, then lift.','Tap Bowl, then swipe up and lift in green. Curve for swing.'][mode.selectedIndex]
  target();stats()
 }
 function aim(e){
@@ -1779,9 +1836,10 @@ function runMarker(t){
 function beginRun(now){
  pendingRelease=null
  unlock();bouncedAt=false;swings=-1;phase='run';aimID=null;startTime=now;goal=.68+Math.random()*.15
- approachMs=goal*1950
+ approachMs=goal*runMs
  width=mode.selectedIndex===1?.07-(goal-.68)*.19:.065
  showSetup(false)
+ drag=null;$('lab').hidden=true
  $('drawer').hidden=$('read').hidden=true;$('bar').hidden=false
  setMeter($('bar'),goal,width)
  $('bar').style.setProperty('--cutoff',swipeCutoff*100+'%')
@@ -1796,41 +1854,42 @@ function beginRun(now){
  footerTop=el('bBottom').getBoundingClientRect().top
  runMarker(0)
 }
-function calculate(t,power,drift,curve){
+function calculate(t,drift,curve){
  const k=style(),v=variation.selectedIndex,hand=arm.selectedIndex?-1:1
  const err=clamp((t-goal)/width,-6,6)
- const speed=Math.round(levels[k][0]+power*(levels[k][1]-levels[k][0])+(k===2?(v===5?8:0):[0,0,0,-17,-6,-10][v]))
- const bend=(k===2?0:[0,.36,-.36,0,0,0][v])*hand+curve*.46
- const turn=(k===2?[.17,-.17,0,.15,0,0][v]:k===1?[0,0,0,0,.085,-.085][v]:[0,0,0,0,.055,-.04][v])*hand
+ const speed=+slider.value
+ const rev=rpm/((loR+hiR)/2)
+ const bend=((k===2?[.1,-.1,0,-.14,0,0]:[0,.36,-.36,.08,0,-.06])[v]*hand+curve*.46)*Math.sqrt(rev)
+ const turn=(k===2?[.17,-.17,0,.15,0,0][v]:k===1?[0,0,0,0,.085,-.085][v]:[0,0,0,0,.055,-.04][v])*hand*rev
  const timed=inGreen(t)
  const miss=isSwipe()&&!isNoBall(t)&&!timed
  const error=miss?Math.sign(err)*Math.min(1.8,.4+.32*(Math.abs(err)-1)):err
  const depth=timed?d:clamp(d+error*.92,-3,14)
  const lateral=timed?x:x+drift*(miss?.25:1)+error*.105*direction
  const end=lateral+Math.max(0,depth)*(turn+(lateral-launch.x+bend)/(20.65-depth))
- const h=depth>0?.023+depth*(k===2?.21:.164)-depth*depth*(k===2?.011:.003):.08-depth*.38
+ const h=depth>0?.023+depth*(k===2?.21:.164)-depth*depth*(k===2?.011:.003)+(k===2&&v===4?.12*rev:0):.08-depth*.38
  const extra=isNoBall(t)?'No-ball':Math.abs(end)>1.03?'Wide':''
  const hit=!extra&&Math.abs(end)<.19&&h<.84
- return {speed,bend,depth,lateral,end,h,extra,hit,err,timed,variation:variation.value,offset:Math.hypot(depth-d,lateral-x)}
+ return {speed,rpm,bend,depth,lateral,end,h,extra,hit,err,timed,variation:variation.value,offset:Math.hypot(depth-d,lateral-x)}
 }
-function release(now,drift=0,curve=0,pace,strokeTime=now){
+function release(now,drift=0,curve=0,strokeTime=now){
  if(phase!=='run'||pendingRelease)return
  $('guide').hidden=true
- const t=(strokeTime-startTime)/1950
+ const t=(strokeTime-startTime)/runMs
  // Keep the original swipe timing while the bowler finishes the run-up.
  if(isNoBall(t)||(!inGreen(t)&&t<goal)){
   gesture=null
   const due=isNoBall(t)?1:goal
-  pendingRelease={t,drift,curve,pace,due}
+  pendingRelease={t,drift,curve,due}
   $('tip').textContent=isNoBall(t)?'No-ball · Missed timing window':'Early swipe registered · Off target'
   return
  }
- deliver(now,t,drift,curve,pace)
+ deliver(now,t,drift,curve)
 }
-function deliver(now,t,drift=0,curve=0,pace){
- const power=pace??(mode.selectedIndex===1?clamp(t/.87):[.68,1,.15][$('speed').selectedIndex])
+function deliver(now,t,drift=0,curve=0){
+
  pacePose(0,true);bowlingHand(launch)
- shot=calculate(t,power,drift,curve)
+ shot=calculate(t,drift,curve)
  cue.visible=false
  phase='flight';releaseTime=now;gesture=null
  $('bar').hidden=true;$('tip').textContent=shot.speed+' km/h · '+(shot.extra||((shot.timed?variation.value:shot.err<0?'Early':'Late')+' · '+lengthName(shot.depth)))
@@ -1911,7 +1970,7 @@ $('toggle').onclick=()=>showSetup($('setup').hidden)
 $('drawer').onkeydown=e=>{
  if(e.key==='Escape'){showSetup(false);$('toggle').focus()}
 }
-variation.onchange=target
+
 for(const item of [side,mode])item.onchange=prepare
 function startSwipe(e,now){
  if(gesture?.stroke)return
@@ -1920,7 +1979,7 @@ function startSwipe(e,now){
  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,at:now,path:[]}
 }
 window.onpointerdown=e=>{
- if(state!=='bowl'||hub.open||e.isPrimary===false||e.target.closest('select,#bMenu,#bField,#bIntel,#bSound'))return
+ if(state!=='bowl'||hub.open||e.isPrimary===false||e.target.closest('select,#bLab,#bMenu,#bField,#bIntel,#bSound'))return
  const now=performance.now()
  if(phase==='aim'){
   if(e.target===go){
@@ -1946,10 +2005,9 @@ window.onpointermove=e=>{
  }
 }
 function trackBowlingSwipe(g,e){
- const now=Math.max(startTime,eventTime(e)),t=(now-startTime)/1950
+ const now=Math.max(startTime,eventTime(e)),t=(now-startTime)/runMs
  const dy=g.y-e.clientY,dx=e.clientX-g.x
  if(t>=swipeCutoff||!Number.isFinite(dy+dx)||dy<5)return
- if(!g.path.length)g.at=now
  g.path.push([e.clientX,e.clientY])
  // Remember the strongest upward motion even if the finger doubles back.
  if(!g.stroke||dy>g.stroke.dy){
@@ -1974,14 +2032,14 @@ function finishSwipe(g,lift){
  gesture=null
  if(!g.stroke){$('prompt').textContent='Swipe up';$('tip').textContent='Swipe up anywhere before red';return}
  const {dy,dx,now,count}=g.stroke
- const timing=g.green??(inGreen((lift-startTime)/1950)?lift:now)
+ const timing=g.green??(inGreen((lift-startTime)/runMs)?lift:now)
  g.path.length=count
  let curve=0
  for(const [px,py] of g.path){
   const delta=(px-g.x-dx*(g.y-py)/dy)/dy
   if(Math.abs(delta)>Math.abs(curve))curve=delta
  }
- release(performance.now(),-clamp(dx/dy,-1,1)*.75,clamp(curve*4,-1,1),clamp(dy/Math.max(60,now-g.at)/1.2),timing)
+ release(performance.now(),-clamp(dx/dy,-1,1)*.75,clamp(curve*4,-1,1),timing)
 }
 window.onpointercancel=e=>{
  if(gesture?.id===e.pointerId&&gesture.stroke)return finishSwipe(gesture)
@@ -1990,11 +2048,11 @@ window.onpointercancel=e=>{
 }
 document.onvisibilitychange=()=>{if(document.hidden&&phase==='run'&&!pendingRelease)prepare()}
 function tick(now){
- const t=(now-startTime)/1950
+ const t=(now-startTime)/runMs
  if(phase==='run'){
   pulseMeter(now,$('bar'),startTime,runBpm)
   $('pin').style.left=clamp(pendingRelease?.due===goal?pendingRelease.t:t)*100+'%'
-  if(!pendingRelease&&mode.selectedIndex===1)$('tip').textContent='Lift in green · '+Math.round(clamp(t/.87)*100)+'%'
+  if(!pendingRelease&&mode.selectedIndex===1)$('tip').textContent='Lift in green · '+slider.value+' km/h'
   if(gesture?.stroke&&t>=swipeCutoff)finishSwipe(gesture)
   if(phase==='run'&&isSwipe()&&!pendingRelease&&t>=swipeCutoff){
    gesture=null
@@ -2004,7 +2062,7 @@ function tick(now){
   }
   if(phase==='run'&&t>=(pendingRelease?.due??1)){
    const input=pendingRelease||{t:1,due:1}
-   deliver(startTime+1950*input.due,input.t,input.drift,input.curve,input.pace)
+   deliver(startTime+runMs*input.due,input.t,input.drift,input.curve)
   }
  }
  const elapsed=(now-releaseTime)/1000
@@ -2025,7 +2083,7 @@ function tick(now){
  C.updateProjectionMatrix();C.updateMatrixWorld()
  cue.visible=phase==='run'
  if(cue.visible)runMarker(t)
- pacePose(phase==='aim'?-2:phase==='run'?Math.min(0,(t-goal)*1.95):elapsed,phase!=='aim')
+ pacePose(phase==='aim'?-2:phase==='run'?Math.min(0,(t-goal)*runMs/1000):elapsed,phase!=='aim')
  for(const dot of guide)dot.visible=phase==='aim'
  const moving=phase==='flight'||phase==='review'
  if(moving)ball.position.copy(position(u));else bowlingHand(ball.position)

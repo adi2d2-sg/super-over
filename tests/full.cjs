@@ -23,7 +23,7 @@ function releaseAt(fraction){
  ok(bottom.y<-.4)
  frame(clock+450)
  ok(marker.position.clone().project(C).y>bottom.y)
- clock+=1950*(center+radius*(2*fraction-1))/100
+ clock+=2200*(center+radius*(2*fraction-1))/100
  frame(clock)
  ok(marker.visible&&marker.position.distanceTo(from)>.1)
  const projected=marker.position.clone().project(C)
@@ -83,6 +83,30 @@ for(const first of [false,true]){
  mainMenu()
 }
 launchMode('bowl');bowlOver();ok(hub.open)
+for(const [profile,low,high] of [[0,80,160],[3,70,130],[4,60,110],[5,60,105]]){
+ innerWidth=profile%2?844:390;innerHeight=profile%2?390:844
+ launchMode('practice');click(1);el('profile').selectedIndex=profile;click(0);click(0);frame(clock)
+ const grip=el('bLeather'),pace=el('bSpeed'),meter=el('bBar').style
+ ok(!el('bLab').hidden);ok.equal(pace.min,low);ok.equal(pace.max,high)
+ ok.equal(meter['--run-ms'],2200)
+ const initial=el('bDelivery').textContent
+ grip.onpointerdown(press());grip.onpointerup(press())
+ const selected=el('bDelivery').textContent
+ ok.notEqual(initial,selected)
+ grip.onpointerdown(press());grip.onpointermove(press(100));grip.onpointerup(press(100))
+ ok.equal(selected,el('bDelivery').textContent);ok.equal(meter['--run-ms'],1850)
+ pace.value=high;pace.oninput();ok.equal(meter['--run-ms'],850)
+ pace.value=low;pace.oninput();ok.equal(meter['--run-ms'],850)
+ el('bMode').selectedIndex=2
+ window.onpointerdown(press());ok(el('bLab').hidden)
+ clock+=850*parseFloat(meter['--spot'])/100
+ window.onpointerup(press(100));clock+=3000;frame(clock)
+ ok.equal(aiLog.at(-1).speed,low);ok.equal(aiLog.at(-1).offset,0)
+ ok.equal(aiLog.at(-1).variation,selected)
+ window.onpointerdown(press());ok(!el('bLab').hidden);ok.equal(pace.value,low)
+ mainMenu()
+}
+innerWidth=1200;innerHeight=800;el('profile').selectedIndex=0
 launchMode('practice');click(1);click(0);click(0);frame(clock)
 el('bMode').selectedIndex=2
 for(const kind of ['quick','coalesced','second touch']){
@@ -106,12 +130,12 @@ for(const kind of ['quick','coalesced','second touch']){
 for(const end of ['late lift','cancel','hold','reverse','delayed']){
  window.onpointerdown(press())
  const begin=clock
- clock+=1950*parseFloat(el('bBar').style['--spot'])/100
+ clock+=2200*parseFloat(el('bBar').style['--spot'])/100
  const stamp=clock
- if(end==='delayed')clock=begin+1810
+ if(end==='delayed')clock=begin+2040
  window.onpointermove({...press(291),timeStamp:stamp})
  ok.equal(el('bPrompt').textContent,'On target')
- clock=begin+1820
+ clock=begin+2050
  if(end==='cancel')window.onpointercancel(press())
  else if(end!=='hold')window.onpointerup(press(end==='reverse'?301:100))
  frame(clock)
@@ -124,9 +148,9 @@ for(const timing of ['early','green','late',.919,.92,.97,null]){
  window.onpointerdown(press())
  const bar=el('bBar'),center=parseFloat(bar.style['--spot'])/100
  const fraction=({early:.25,green:center,late:center+.07})[timing]??timing
- clock+=1950*(fraction??1)
+ clock+=2200*(fraction??1)
  if(timing!==null)window.onpointerup(press(130))
- clock+=2200;frame(clock)
+ clock+=3600;frame(clock)
  ok(el('bGuide').hidden)
  const result=aiLog.at(-1)
  ok.equal(result.extra,timing===null||fraction>=.92?'No-ball':'',String(timing))
@@ -149,10 +173,10 @@ function send(fraction){
  window.onpointerdown(e)
  clock+=3000;frame(clock)
 }
-el('bMode').selectedIndex=0;el('bSpeed').selectedIndex=1
+el('bMode').selectedIndex=0
 send(-.4);ok.equal(opponent,1);ok(freeHit)
 window.onpointerdown(press());window.onpointerdown(press())
-clock+=1951;frame(clock);clock+=3000;frame(clock)
+clock+=2201;frame(clock);clock+=3000;frame(clock)
 ok.equal(opponent,2);ok.equal(aiLog[1].extra,'No-ball')
 window.onpointerdown(press())
 send(1.5);ok(freeHit);ok.equal(opponent,3);ok.equal(aiLog[0].extra,'No-ball')
@@ -164,7 +188,7 @@ ok.equal(aiLog.length,4);ok.equal(aiLog.filter(o=>!o.extra).length,1)
 for(const control of [0,1,2]){
  el('bMode').selectedIndex=control
  window.onpointerdown(press());window.onpointerdown(press())
- clock+=2000;frame(clock);clock+=3000;frame(clock)
+ clock+=2300;frame(clock);clock+=3000;frame(clock)
  ok.equal(aiLog.at(-1).extra,'No-ball');ok(freeHit)
 }
 mainMenu();gameType='full';round=1;runs=opponent=12;wickets=1;aiWickets=1;target=13
