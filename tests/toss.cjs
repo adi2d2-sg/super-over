@@ -1,12 +1,16 @@
 process.chdir(require('path').join(__dirname,'../dist'))
 const THREE=require(process.cwd()+'/three.min.js')
 THREE.WebGLRenderer=class{domElement={};setSize(){}setPixelRatio(){}render(){}}
-let els={},element=()=>({focus(){},getBoundingClientRect(){return {left:0,right:innerWidth,width:innerWidth,top:innerHeight-(innerWidth<innerHeight?310:125),bottom:innerWidth<innerHeight?150:60}},children:Array.from({length:7},()=>({setAttribute(){}})),setAttribute(){},style:{setProperty(){}},close(){this.open=false},showModal(){this.open=true},getContext(){return {fillRect(){},fillText(){}}}})
+let els={},element=()=>({append(f){this.child=f},focus(){},getBoundingClientRect(){return {left:0,right:innerWidth,width:innerWidth,top:innerHeight-(innerWidth<innerHeight?310:125),bottom:innerWidth<innerHeight?150:60}},children:Array.from({length:7},()=>({setAttribute(){}})),setAttribute(){},style:{setProperty(){}},close(){this.open=false},showModal(){this.open=true},getContext(){return {fillRect(){},fillText(){}}}})
 global.document={body:{setAttribute(){},append(){}},createElement:element,getElementById:id=>els[id]??=element(),querySelector:element}
 global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.window={};global.requestAnimationFrame=()=>{}
 eval(require('fs').readFileSync('game.js','utf8')+`
 function check(v){if(!v)throw Error(state+' '+last)}
-themePanel.hidden=true;el("themePlayer").append=f=>{check(f.src.includes("EVy2qx8ED5Y"));el("themePlayer").innerHTML="playing"};themeToggle.onclick();check(!themePanel.hidden);themeToggle.onclick();check(themePanel.hidden&&!el("themePlayer").innerHTML);themeToggle.onclick()
+check(!themePanel.hidden&&!el('coverTitle').hidden)
+const source=el('themePlayer').child.src
+check(source.includes('EVy2qx8ED5Y')&&source.includes('autoplay=1')&&source.includes('loop=1'))
+themeToggle.onclick();check(themePanel.hidden&&!el('themePlayer').innerHTML)
+themeToggle.onclick();check(!themePanel.hidden)
 check(cover.open&&!toss.open);el("letsPlay").onclick();check(!cover.open)
 check(themePanel.hidden&&!el("themePlayer").innerHTML)
 check(toss.open&&state==='toss')

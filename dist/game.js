@@ -1294,12 +1294,11 @@ function coverMusic(on){
   frame.title='IPL all team top players song — Homan stunts on YouTube'
   frame.allow='autoplay; encrypted-media'
   frame.referrerPolicy='strict-origin-when-cross-origin'
-  frame.src='https://www.youtube-nocookie.com/embed/EVy2qx8ED5Y?autoplay=1&playsinline=1&rel=0'
+  frame.src='https://www.youtube-nocookie.com/embed/EVy2qx8ED5Y?autoplay=1&playsinline=1&rel=0&loop=1&playlist=EVy2qx8ED5Y'
   player.append(frame)
  }else player.innerHTML=''
  themePanel.hidden=!on
- el('coverTitle').hidden=on
- themeToggle.textContent=on?'■ Stop music':'♫ Play music'
+ themeToggle.textContent=on?'■ Stop music':'♫ Start music'
  themeToggle.setAttribute('aria-expanded',String(on))
 }
 themeToggle.onclick=()=>coverMusic(themePanel.hidden)
@@ -1312,6 +1311,7 @@ el('letsPlay').onclick=()=>{
  requestAnimationFrame(frame)
 }
 cover.showModal()
+coverMusic(true)
 if(window.ResizeObserver){
  const layoutObserver=new ResizeObserver(()=>{
   if(state==='ready'||state==='flight')fitPitch()
