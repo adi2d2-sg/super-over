@@ -182,9 +182,11 @@ function changeEnds(){
  if(last==='W')striker=reserve
  else if(last===1||last===3)[striker,partner]=[partner,striker]
 }
+// From the bowler end, the unmirrored rig has the blade on screen left (RHB).
+function rigSide(){return -striker.hand}
 function setLineup(){
- man.scale.x=striker.hand
- man.number.scale.x=striker.hand
+ man.scale.x=rigSide()
+ man.number.scale.x=rigSide()
  man.number.material=shirts[striker.number]
  runners.forEach((p,i)=>{
   const who=i?partner:striker
@@ -193,9 +195,9 @@ function setLineup(){
  })
  el('striker').textContent=striker.name+' · '+(striker.hand===1?'LHB':'RHB')
 }
-function guardX(){return -.36*striker.hand-crease*.23}
+function guardX(){return -.36*rigSide()-crease*.23}
 function battingPose(now,load,release,reach){
- const side=striker.hand
+ const side=rigSide()
  const turn=-1.29+.47*release+side*aim*.08
  man.rotation.order='YXZ'
  man.rotation.set(-.075,side*turn,0,'YXZ')
@@ -635,7 +637,7 @@ guides.forEach(g=>g.visible=state==='ready')
 action.textContent=a;el('deliveryText').textContent=m;el('hint').textContent=h;inputMode();track.hidden=state!=='flight';document.querySelector('nav').hidden=state!=='ready';action.disabled=state==='result'}
 function progress(){return target? (target-runs)+' needed from '+(6-balls.length)+' balls':'Bat first · Set a target'}
 function ready(){
- setLineup()
+ setLineup();man.position.x=guardX()
  state='ready';ball.visible=false;board();prepare()
  ui(balls.length?'NEXT BALL':'PLAY BALL',plan,progress()+' · '+(2-wickets)+' wickets left');fitPitch()
 }
