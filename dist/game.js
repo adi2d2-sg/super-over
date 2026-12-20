@@ -32,22 +32,141 @@ if(Math.abs(j)%5===3||Math.abs(j)===2&&innerWidth<600){box(g,navy,0,9,-53,.45,19
 }
 crowd.count=n;S.add(crowd)
 const fieldPlayers=[]
-function player(x,z,c,bat=false){
-let p=group(S,x,0,z);if(!bat)fieldPlayers.push(p)
-box(p,0x36632b,.28,.028,.16,.65,.008,.33,orb).material.transparent=true;p.children[0].material.opacity=.4
-for(let a of [-1,1]){
-const leg=group(p,a*.14,.94,0)
-p[a<0?'frontLeg':'backLeg']=leg
-box(leg,c,a*.025,-.41,0,.23,.85,.25).rotation.z=a*.09
-box(leg,white,a*.07,-.85,-.055,.25,.15,.4)
-if(bat)box(leg,white,a*.07,-.56,-.12,.25,.53,.13)
+// Bake rigid details into one vertex-coloured mesh per moving joint.
+const kitMat=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.82})
+const facet=new T.SphereGeometry(1,10,7)
+let blueCount=0
+function rigid(parent,build){
+ const positions=[],colors=[]
+ function part(c,x,y,z,w,h,d,geo=cube,rz=0,rx=0){
+  const m=new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx,0,rz)),new T.Vector3(w,h,d))
+  const v=new T.Vector3(),color=new T.Color(c)
+  for(let i=0;i<(geo.index||geo.attributes.position).count;i++){
+   v.fromBufferAttribute(geo.attributes.position,geo.index?geo.index.getX(i):i).applyMatrix4(m)
+   positions.push(v.x,v.y,v.z);colors.push(color.r,color.g,color.b)
+  }
+ }
+ function taper(c,x,y,z,top,bottom,h,depth=1){
+  part(c,x,y,z,1,h,depth,new T.CylinderGeometry(top,bottom,1,10))
+ }
+ build(part,taper)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals()
+ parent.add(new T.Mesh(g,kitMat))
 }
-box(p,c,0,1.18,0,.58,.68,.34);box(p,navy,0,.9,0,.59,.07,.35)
-box(p,skin,0,1.72,0,.205,.24,.205,orb);box(p,bat?navy:c,0,1.84,0,.235,.205,.24,orb);box(p,bat?navy:c,0,1.82,-.18,.44,.045,.36)
-if(bat){let num=label('07','#075bcf','white',1.6,.32,110);num.geometry=new T.PlaneGeometry(.55,.35);num.material.map.repeat.x=.34;num.material.map.offset.x=.33;p.add(num);num.position.set(0,1.24,.173)}
-let arms=[]
-for(let a of [-1,1]){let u=group(p,a*.35,1.43,0);arms.push(u);box(u,c,0,-.1,0,.19,.29,.28);box(u,skin,0,-.36,0,.16,.32,.16);box(u,bat?white:skin,0,-.55,0,.105,.12,.12,orb);u.rotation.x=bat?.67:.14}
-p.arms=arms;return p}
+function player(x,z,c,bat=false){
+ const p=group(S,x,0,z),id=bat?blueCount++:fieldPlayers.length
+ if(!bat)fieldPlayers.push(p)
+ const keeper=!bat&&id===10,padded=keeper||bat,accent=bat?0x46dafa:0x115444
+ const toneColor=[0xb56843,0x804129,0xd88a5b,0x9d502f,0x653721][id%5]
+ const hair=0x291f24,sole=0x213351,metal=0x8598ae
+ const shadow=box(p,0x263729,.09,.028,.08,.38,.008,.24,orb)
+ shadow.material.transparent=true;shadow.material.opacity=.32
+ rigid(p,(part,taper)=>{
+  taper(c,0,1.205,0,.302,.21,.51,.61)
+  taper(c,0,.95,0,.21,.236,.16,.66)
+  taper(navy,0,.99,0,.223,.225,.045,.67)
+  taper(toneColor,0,1.515,0,.093,.103,.16)
+  taper(accent,0,1.466,0,.127,.154,.045,.9)
+  for(const a of [-1,1]){
+   part(accent,a*.115,1.355,-.152,.245,.038,.018,cube,a*.34)
+   part(accent,a*.225,1.19,0,.042,.34,.19,cube,-a*.15)
+  }
+  part(white,-.134,1.404,-.16,.052,.05,.016)
+ })
+ const number=label(String(bat?(id===2?18:'07'):12+id*3),bat?'#0953be':'#ffb410',bat?'white':'#13274a',.83,.25,104)
+ number.geometry=new T.PlaneGeometry(.25,.25)
+ number.material.map.repeat.x=.3;number.material.map.offset.x=.35
+ number.position.set(0,1.234,.162);number.rotation.x=.105;p.add(number)
+ const head=group(p,0,1.704,0)
+ rigid(head,(part,taper)=>{
+  part(toneColor,0,.008,0,.166,.197,.168,facet)
+  taper(toneColor,0,-.072,-.012,.16,.114,.16,.96)
+  part(hair,0,.043,.072,.172,.161,.133,facet)
+  for(const a of [-1,1]){
+   part(toneColor,a*.163,-.022,0,.032,.047,.03,facet)
+   part(white,a*.064,.003,-.157,.046,.025,.012,facet)
+   part(hair,a*.061,.002,-.17,.015,.022,.007,facet)
+   part(hair,a*.064,.038,-.16,.066,.013,.014,cube,a*.15)
+  }
+  part(toneColor,0,-.035,-.171,.027,.034,.028,facet)
+  if(id%3===0)taper(hair,0,-.129,-.017,.142,.099,.091,1.05)
+  part(id%3===0?0xc1846b:0x743e31,0,-.104,-.151,.061,.009,.009)
+  const cap=bat?navy:c
+  part(cap,0,.12,.008,.205,.153,.211,facet)
+  taper(cap,0,.095,0,.193,.202,.059,1.04)
+  part(cap,0,.074,-.165,.198,.023,.164,facet)
+  part(accent,0,.15,-.186,.048,.058,.019,cube,.45)
+  if(bat){
+   for(const a of [-1,1]){
+    part(navy,a*.18,-.004,0,.043,.11,.098,facet)
+    part(metal,a*.156,-.078,-.155,.011,.013,.188)
+    part(metal,a*.156,-.111,-.245,.012,.09,.012)
+   }
+   for(const y of [-.077,-.119,-.156])part(metal,0,y,-.245,.322,.01,.012)
+  }
+ })
+ p.arms=[]
+ for(const a of [-1,1]){
+  const leg=group(p,a*.117,.94,0)
+  p[a<0?'frontLeg':'backLeg']=leg
+  const knee=leg.knee=group(leg,0,-.418,0)
+  rigid(leg,(part,taper)=>{
+   taper(c,0,-.204,0,.121,.091,.445,1.1)
+   part(accent,a*.105,-.208,0,.018,.406,.041,cube,-a*.063)
+  })
+  rigid(knee,(part,taper)=>{
+   taper(c,0,-.186,0,.094,.071,.408)
+   part(white,0,-.421,-.039,.108,.088,.176,facet)
+   part(sole,0,-.483,-.041,.193,.034,.288)
+   part(accent,0,-.398,-.15,.133,.029,.048)
+   if(padded){
+    part(white,0,-.161,-.102,.107,.254,.08,facet)
+    for(let i=-1;i<=1;i++)part(0xe1ecf6,.053*i,-.193,-.172,.041,.306,.024)
+    part(navy,0,-.012,-.177,.126,.03,.012)
+    for(const y of [-.09,-.29])taper(white,0,y,0,.101,.101,.033)
+   }
+  })
+  const arm=group(p,a*.293,1.408,0)
+  p.arms.push(arm)
+  rigid(arm,(part,taper)=>{
+   part(c,0,0,0,.098,.092,.108,facet)
+   taper(c,0,-.112,0,.098,.084,.224)
+   taper(accent,0,-.207,0,.089,.088,.033)
+   taper(toneColor,0,-.263,0,.074,.064,.102)
+  })
+  const fore=arm.fore=group(arm,0,-.306,0)
+  rigid(fore,(part,taper)=>{
+   taper(toneColor,0,-.109,0,.071,.047,.257)
+   taper(accent,0,-.217,0,.055,.054,.048)
+   part(padded?white:toneColor,0,-.293,0,keeper?.112:.072,.084,.075,facet)
+   if(padded)for(let j=-1;j<=1;j++)part(0xd9e5f5,j*.038,-.313,-.061,.032,.062,.022)
+  })
+  arm.rotation.x=keeper?.79:bat?.65:.16
+  arm.rotation.z=keeper?-a*.33:a*.09
+  fore.rotation.x=keeper?.33:.1
+ }
+ return p
+}
+// Solve the two arm segments in the batter's local coordinates.
+function gripBat(){
+ const down=new T.Vector3(0,-1,0)
+ man.arms.forEach((arm,i)=>{
+  const hand=new T.Vector3(0,i?-.056:.063,0).applyQuaternion(bat.quaternion).add(bat.position)
+  const axis=hand.sub(arm.position),distance=axis.length()
+  axis.normalize()
+  const pole=new T.Vector3(i?1:-1,-1,0)
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize()
+  const bend=Math.sqrt(Math.max(0,.306**2-(distance*.5)**2))
+  const upper=axis.clone().multiplyScalar(distance/2).addScaledVector(pole,bend)
+  const lower=axis.multiplyScalar(distance).sub(upper)
+  arm.scale.setScalar(upper.length()/.306)
+  arm.fore.scale.setScalar(.306/.293)
+  arm.quaternion.setFromUnitVectors(down,upper.normalize())
+  arm.fore.quaternion.setFromUnitVectors(down,lower.normalize().applyQuaternion(arm.quaternion.clone().invert()))
+ })
+}
 let man=player(-.55,0,blue,true),bowler=player(2.5,-21,yellow);bowler.rotation.y=Math.PI
 player(-7,7,yellow)
 player(0,0,yellow);player(0,0,yellow)
@@ -55,7 +174,10 @@ for(let x of [-1,1])for(let [a,b] of [[4,4],[17,-3],[23,-9]])player(x*a,b,yellow
 player(.24,3.5,yellow)
 let bat=group(man,.44,1.04,-.34)
 box(bat,navy,0,0,0,.055,.45,.055);box(bat,0xf5ca86,0,-.57,0,.184,.76,.09);box(bat,0xfc5120,0,-.45,.048,.17,.26,.01)
-man.arms[0].rotation.z=1.1;man.arms[1].rotation.z=.18
+function gripPose(reach){
+ bat.position.set(.095+.18*reach,1.145,-.302)
+ gripBat()
+}
 let ball=box(S,0xe01330,0,0,0,.105,.105,.105,orb);ball.visible=false
 function resize(){R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,1.6));C.aspect=innerWidth/innerHeight;C.fov=C.aspect<.72?17:14;C.position.set(0,3.65,-40);C.lookAt(0,C.aspect<1?-.24:innerHeight<500?.22:-.14,0);C.updateProjectionMatrix();if(document.body.className==='waiting'||document.body.className==='playing')fitPitch()}
 onresize=resize;resize()
@@ -406,7 +528,7 @@ const runners=[-1,1].map(side=>{
  const p=player(side*.72,0,blue,true)
  p.visible=false
  const blade=bat.clone();p.add(blade);blade.position.set(.35,.95,-.25);blade.rotation.x=.9
- p.arms[1].rotation.x=.55
+ p.arms[1].rotation.x=.55;p.blade=blade
  return p
 })
 const banner=el('announcement'),skip=el('skip')
@@ -478,6 +600,9 @@ function finishReplay(){
 skip.onclick=e=>{e.stopPropagation();finishReplay()}
 function stride(p,t){
  const swing=Math.sin(t*16)*.73
+ p.frontLeg.knee.rotation.x=-.75*Math.max(0,Math.cos(t*16))
+ p.backLeg.knee.rotation.x=-.75*Math.max(0,-Math.cos(t*16))
+ p.arms.forEach(arm=>arm.fore.rotation.x=.58)
  p.frontLeg.rotation.x=swing;p.backLeg.rotation.x=-swing
  p.arms[0].rotation.x=-swing;p.arms[1].rotation.x=.45+.35*swing
 }
@@ -513,7 +638,7 @@ function playReplay(q){
    p.rotation.order='YXZ';p.rotation.y=Math.atan2(side*dz,-side*dx);p.rotation.x=-1.48*slide
    p.children[0].visible=slide===0
    stride(p,q)
-   for(const arm of p.arms)arm.rotation.x=PI*slide
+   for(const arm of p.arms){arm.fore.rotation.x=.05;arm.rotation.x=PI*slide}
    cam.position.set(b.x-dx*3+side*dz*4,b.y+1.25,b.z-dz*3-side*dx*4)
    cam.lookAt(b.x,b.y+.48,b.z)
   }
@@ -525,7 +650,7 @@ function playReplay(q){
    const grab=clamp((u-.45)/.55)
    p.rotation.y=Math.atan2(dx,dz)
    p.frontLeg.rotation.x=p.backLeg.rotation.x=0
-   p.arms.forEach((arm,i)=>{arm.rotation.order='XZY';arm.rotation.x=1.5*grab;arm.rotation.z=(i?-1:1)*.48*grab})
+   p.arms.forEach((arm,i)=>{arm.fore.rotation.x=.1;arm.rotation.order='XZY';arm.rotation.x=1.5*grab;arm.rotation.z=(i?-1:1)*.48*grab})
    b.y=b.y*(1-grab)+1.4*grab
    b.x-=dx*.54*grab;b.z-=dz*.54*grab
   }
@@ -552,6 +677,8 @@ function playReplay(q){
    p.position.z=-20*(forward?step:1-step)
    p.rotation.y=forward?0:PI
    stride(p,q*last*.95)
+   p.blade.position.copy(new T.Vector3(0,-.293,0).applyQuaternion(p.arms[1].fore.quaternion).add(p.arms[1].fore.position).applyQuaternion(p.arms[1].quaternion).add(p.arms[1].position))
+   p.blade.rotation.x=1.26+.18*Math.sin(q*12)
   })
   cam.position.set(Math.max(12,12/(cam.aspect*Math.tan(cam.fov*PI/360))),4.8,-10+Math.sin(q)*2)
   cam.lookAt(0,.7,-10)
@@ -598,7 +725,7 @@ bowler.position.z=live?-20+Math.min(0,t*10):-22
 bowler.arms[1].rotation.x=live?Math.max(0,3.14-Math.abs(t)*8):.2
 man.position.x+=(-.55-crease*.23-man.position.x)*.26
 const reach=Math.max(-.42,Math.min(.42,landing+crease*.23))
-man.rotation.y=state==='result'?aim*.62*Math.min(1,q*5):aim*.14;bat.rotation.z=.62+Math.sin(now*.003)*.05;bat.rotation.x=.1;bat.position.x=.44+(live?reach*Math.max(0,t):0)
+man.rotation.y=state==='result'?aim*.62*Math.min(1,q*5):aim*.14;bat.rotation.z=.62+Math.sin(now*.003)*.05;bat.rotation.x=.1;gripPose(live?reach*Math.max(0,t):0)
 if(live){
 el('pin').style.left=Math.max(0,Math.min(99,t*duration*pace*100))+'%'
 ball.visible=t>=0
@@ -606,7 +733,7 @@ flight(Math.max(0,t))
 track.className=Math.abs(t-1)<=windowSize?"active":""
 if(t>=(swipe?1.32:Math.min(1.31,1/spot)))resolve(1.32,true)}
 if(state==='result'){
-bat.position.x= .44+reach;bat.rotation.x=.1+Math.min(1,q*4)*(high?2.9:2.3);bat.rotation.z=.62-Math.min(1,q*5)*1.3
+bat.rotation.x=.1+Math.min(1,q*4)*(high?2.9:2.3);bat.rotation.z=.62-Math.min(1,q*5)*1.3;gripPose(reach)
 if(q>=replayLength){finishReplay();return}
 playReplay(Math.max(0,q))
 effects(now)
