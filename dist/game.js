@@ -1716,6 +1716,7 @@ function lineupForBall(){
  else fieldPlayers.slice(1).forEach(p=>p.visible=false)
 }
 function prepare(){
+ $('guide').hidden=true
  phase='aim';gesture=null;aimID=null;goal=.75;width=.06
  direction=(arm.selectedIndex?-1:1)*(side.selectedIndex?-1:1)
  // The unmirrored delivery arm is on the right when seen from behind.
@@ -1784,11 +1785,13 @@ function beginRun(now){
  setMeter($('bar'),goal,width)
  $('bar').style.setProperty('--cutoff',swipeCutoff*100+'%')
  $('bar').setAttribute('data-mode',isSwipe()?'swipe':'standard')
+ $('guide').hidden=!isSwipe()
+ $('prompt').textContent='Swipe up'
  const left=6-log.filter(o=>!o.extra).length
  runBpm=drill?70:left===1?150:left===2?120:aiWickets||(defence&&defence-opponent<=left*2)?95:70
  $('pin').style.left='0%'
  go.hidden=true
- $('tip').textContent=['Tap anywhere when the red ring meets the target','Let go when the red ring meets the target','Lift in green for accuracy · Red = no-ball'][mode.selectedIndex]
+ $('tip').textContent=['Tap anywhere when the red ring meets the target','Let go when the red ring meets the target','Swipe up anywhere · Lift in green · Red = no-ball'][mode.selectedIndex]
  footerTop=el('bBottom').getBoundingClientRect().top
  runMarker(0)
 }
@@ -1811,6 +1814,7 @@ function calculate(t,power,drift,curve){
 }
 function release(now,drift=0,curve=0,pace){
  if(phase!=='run'||pendingRelease)return
+ $('guide').hidden=true
  const t=(now-startTime)/1950
  // Keep the original swipe timing while the bowler finishes the run-up.
  if(isNoBall(t)||(!inGreen(t)&&t<goal)){
@@ -1927,7 +1931,9 @@ window.onpointermove=e=>{
   if(!g.path.length&&Math.abs(g.y-e.clientY)<5)return
   if(!g.path.length)g.at=performance.now()
   g.path.push([e.clientX,e.clientY])
-  if(g.y-e.clientY>=10)$('tip').textContent='Lift in green'
+  const ready=g.y-e.clientY>=10
+  $('prompt').textContent=ready?'Lift in green':'Swipe up'
+  $('tip').textContent=ready?'Lift in green':'Swipe up anywhere'
  }
 }
 window.onpointerup=e=>{
@@ -1936,7 +1942,7 @@ window.onpointerup=e=>{
  const g=gesture,now=performance.now();gesture=null
  if(!g.path)return release(now)
  const dy=g.y-e.clientY,dx=e.clientX-g.x
- if(dy<10){$('tip').textContent='Swipe upwards to release';return}
+ if(dy<10){$('prompt').textContent='Swipe up';$('tip').textContent='Swipe upwards to release';return}
  let curve=0
  for(const [px,py] of g.path){
   const delta=(px-g.x-dx*(g.y-py)/dy)/dy
@@ -1945,7 +1951,7 @@ window.onpointerup=e=>{
  release(now,-clamp(dx/dy,-1,1)*.75,clamp(curve*4,-1,1),clamp(dy/Math.max(60,now-g.at)/1.2))
 }
 window.onpointercancel=e=>{
- if(gesture?.id===e.pointerId)gesture=null
+ if(gesture?.id===e.pointerId){gesture=null;$('prompt').textContent='Swipe up'}
  if(aimID===e.pointerId)aimID=null
 }
 document.onvisibilitychange=()=>{if(document.hidden&&phase==='run'&&!pendingRelease)prepare()}
@@ -1957,6 +1963,7 @@ function tick(now){
   if(!pendingRelease&&mode.selectedIndex===1)$('tip').textContent='Lift in green · '+Math.round(clamp(t/.87)*100)+'%'
   if(isSwipe()&&!pendingRelease&&t>=swipeCutoff){
    gesture=null
+   $('guide').hidden=true
    pendingRelease={t:1,due:1}
    $('tip').textContent='No-ball · Too late'
   }

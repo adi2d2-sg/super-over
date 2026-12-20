@@ -52,3 +52,17 @@ body.bowling canvas{z-index:0;touch-action:none}
 body.bowling{touch-action:none}
 #bBar[data-mode="swipe"]{background:linear-gradient(90deg,#ff983b,#ffe756 var(--lo),#c8fc25 var(--lo),#afff28 var(--hi),#ffe756 var(--hi),#ffac36 var(--cutoff),#e21b36 var(--cutoff))}
 #bBar[data-mode="swipe"]::after{content:'NB';position:absolute;inset:0 0 0 var(--cutoff);display:grid;place-items:center;color:white;font:bold 10px Arial;border-left:2px solid white}
+#bGuide:not([hidden]){
+ position:absolute;bottom:calc(100% + 12px);right:2%;pointer-events:none;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+ width:clamp(92px,18vw,156px);height:clamp(80px,33vh,216px);
+ background:linear-gradient(#081c3966,#081c39bb);border:2px dashed #ffffffa6;border-radius:22px;
+ color:#dbff36;font-size:clamp(11px,1.5vw,16px);text-shadow:0 1px 4px #081c39;
+}
+#bGuide svg{height:60%;width:auto;display:block}
+#bGuide strong{color:white;line-height:1.2}
+#bBottom:has(#bBar.active) #bGuide{border:2px solid #dbff36;box-shadow:inset 0 0 18px #dbff3644}
+@media(prefers-reduced-motion:no-preference){
+ #bGuide svg{animation:swipeHint .85s ease-in-out infinite}
+ @keyframes swipeHint{0%,100%{opacity:.68;transform:translateY(4%)}65%{opacity:1;transform:translateY(-7%)}}
+}

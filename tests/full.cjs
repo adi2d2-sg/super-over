@@ -42,6 +42,7 @@ function bowlOver(){
   if(i)window.onpointerdown(press())
   el('bMode').selectedIndex=i%3
   frame(clock);ok(!el('bGo').hidden);window.onpointerdown(press())
+  ok.equal(el('bGuide').hidden,i%3!==2)
   releaseAt(.5)
   frame(clock)
   if(i%3===0)window.onpointerdown(press())
@@ -54,6 +55,7 @@ function bowlOver(){
    ok.equal(el('bTip').textContent,'Lift in green')
   }
   window.onpointerup(press(120))
+  ok(el('bGuide').hidden)
   ok(el('bBar').hidden)
   frame(clock+300)
  ok(!S.children.some(o=>o.renderOrder===100&&o.visible))
@@ -84,6 +86,7 @@ for(const timing of ['early','green','late',.919,.92,.97,null]){
  clock+=1950*(fraction??1)
  if(timing!==null)window.onpointerup(press(130))
  clock+=2200;frame(clock)
+ ok(el('bGuide').hidden)
  const result=aiLog.at(-1)
  ok.equal(result.extra,timing===null||fraction>=.92?'No-ball':'',String(timing))
  ok.equal(result.offset===0,timing==='green')
