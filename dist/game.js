@@ -1736,7 +1736,7 @@ function prepare(){
  $('read').hidden=false;marks[1].visible=false
  wickets3D.forEach(w=>w.rotation.x=0)
  go.textContent=mode.selectedIndex===1?'HOLD':'BOWL'
- $('tip').textContent='Drag to aim · Dots show ideal bounce. '+['Tap Bowl, then release with a second tap in green.','Hold the button to build speed. Let go in green.','Tap Bowl, then swipe up and lift in green. Curve for swing.'][mode.selectedIndex]
+ $('tip').textContent='Drag to aim · Miss green = no-ball. '+['Tap Bowl, then release with a second tap in green.','Hold the button to build speed. Let go in green.','Tap Bowl, then swipe up and lift in green. Curve for swing.'][mode.selectedIndex]
  target();stats()
 }
 function aim(e){
@@ -1746,7 +1746,20 @@ function aim(e){
  if(!p)return
  x=clamp(p.x,-1.6,1.6);d=clamp(.65-p.z,.35,11);target()
 }
+let missedRelease=null
+function inGreen(t){return Math.abs(t-goal)<=width+1e-9}
+function runMarker(t){
+ const ring=marks[1],locked=inGreen(t)&&!missedRelease
+ const delta=missedRelease?.t??t
+ const distance=locked?0:delta<goal?-clamp((goal-width-delta)/(goal-width)):clamp((delta-goal-width)/(1-goal-width))
+ ring.visible=true
+ ring.position.set(x+direction*distance*.83,.065,.65-d-distance*3.2)
+ ring.scale.setScalar(locked?.64:1)
+ ring.material.color.setHex(locked?0xffffff:0xff2238)
+ $('bar').className=locked?'active':''
+}
 function beginRun(now){
+ missedRelease=null
  unlock();bouncedAt=false;swings=-1;phase='run';aimID=null;startTime=now;goal=.68+Math.random()*.15
  approachMs=goal*1950
  width=mode.selectedIndex===1?.07-(goal-.68)*.19:.065
@@ -1754,9 +1767,9 @@ function beginRun(now){
  setMeter($('bar'),goal,width)
  const left=6-log.filter(o=>!o.extra).length
  runBpm=drill?70:left===1?150:left===2?120:aiWickets||(defence&&defence-opponent<=left*2)?95:70
- $('pin').style.left='0%'
+ $('pin').style.left='0%';runMarker(0)
  go.textContent=['RELEASE','LET GO','SWIPE ↑'][mode.selectedIndex]
- $('tip').textContent=['Tap anywhere in green','Release in green · higher power needs more accuracy','Swipe up anywhere · lift in green · faster means more pace'][mode.selectedIndex]
+ $('tip').textContent=['Tap when the red ring meets the target','Let go when the red ring meets the target','Swipe up and lift as the rings align'][mode.selectedIndex]
 }
 function calculate(t,power,drift,curve){
  const k=style(),v=variation.selectedIndex,hand=arm.selectedIndex?-1:1
@@ -1764,21 +1777,34 @@ function calculate(t,power,drift,curve){
  const speed=Math.round(levels[k][0]+power*(levels[k][1]-levels[k][0])+(k===2?(v===5?8:0):[0,0,0,-17,-6,-10][v]))
  const bend=(k===2?0:[0,.36,-.36,0,0,0][v])*hand+curve*.46
  const turn=(k===2?[.17,-.17,0,.15,0,0][v]:k===1?[0,0,0,0,.085,-.085][v]:[0,0,0,0,.055,-.04][v])*hand
- const depth=clamp(d+err*.92,-3,14),lateral=x+drift+err*.105*direction
+ const timed=inGreen(t)
+ const depth=timed?d:clamp(d+err*.92,-3,14),lateral=timed?x:x+drift+err*.105*direction
  const end=lateral+Math.max(0,depth)*(turn+(lateral-launch.x+bend)/(20.65-depth))
  const h=depth>0?.023+depth*(k===2?.21:.164)-depth*depth*(k===2?.011:.003):.08-depth*.38
- const extra=power>.97&&err>1.25||depth<0&&h>1.03||h>2.08?'No-ball':Math.abs(end)>1.03?'Wide':''
+ const extra=!timed?'No-ball':Math.abs(end)>1.03?'Wide':''
  const hit=!extra&&Math.abs(end)<.19&&h<.84
- return {speed,bend,depth,lateral,end,h,extra,hit,err,offset:Math.hypot(depth-d,lateral-x)}
+ return {speed,bend,depth,lateral,end,h,extra,hit,err,timed,variation:variation.value,offset:Math.hypot(depth-d,lateral-x)}
 }
 function release(now,drift=0,curve=0,pace){
- if(phase!=='run')return
+ if(phase!=='run'||missedRelease)return
  const t=(now-startTime)/1950
+ if(!inGreen(t)){
+  gesture=null
+  missedRelease={t,drift,curve,pace}
+  go.textContent='MISSED'
+  $('tip').textContent=(t<goal?'Early':'Late')+' · No-ball at the end of the bar'
+  return
+ }
+ deliver(now,t,drift,curve,pace)
+}
+function deliver(now,t,drift=0,curve=0,pace){
  const power=pace??(mode.selectedIndex===1?clamp(t/.87):[.68,1,.15][$('speed').selectedIndex])
  pacePose(0,true);bowlingHand(launch)
  shot=calculate(t,power,drift,curve)
+ marks[1].material.color.setHex(0xff5341)
+ marks[1].scale.setScalar(1)
  phase='flight';releaseTime=now;gesture=null
- $('bar').hidden=true;go.textContent=shot.speed+' km/h';$('tip').textContent=variation.value+' · '+lengthName(shot.depth)
+ $('bar').hidden=true;go.textContent=shot.speed+' km/h';$('tip').textContent=shot.timed?variation.value+' · '+lengthName(shot.depth):'No-ball · Missed green'
 }
 function position(u){
  const {depth,lateral,end,h,bend}=shot
@@ -1831,8 +1857,8 @@ function settle(o,outcome){
 function review(title){
  phase='review';state='bowl';document.body.className='bowling';el('defend').hidden=false
  $('read').hidden=false;$('aim').textContent=title
- $('details').textContent=shot.speed+' km/h · '+lengthName(shot.depth)+' · '+(Math.abs(shot.err)<=1?'On time':shot.err<0?'Early':'Late')+' · '+shot.offset.toFixed(2)+' m off target'
- $('tip').textContent=(shot.extra?'Extra · Re-bowl':'Lime = aim · Coral = bounce')+' · '+variation.value
+ $('details').textContent=shot.speed+' km/h · '+lengthName(shot.depth)+' · '+(shot.timed?'On time':shot.err<0?'Early':'Late')+' · '+shot.offset.toFixed(2)+' m off target'
+ $('tip').textContent=(shot.extra?(drill?'Try again':shot.extra==='No-ball'?'+1 · Free hit next':'+1 · Re-bowl'):'Lime = aim · Coral = bounce')+' · '+variation.value
  go.textContent='NEXT';marks[0].visible=true;stats()
 }
 function after(){
@@ -1856,7 +1882,7 @@ window.onpointerdown=e=>{
    beginRun(now)
    if(mode.selectedIndex===1)gesture={id:e.pointerId}
   }else if(e.target===R.domElement){aimID=e.pointerId;aim(e)}
- }else if(phase==='run'){
+ }else if(phase==='run'&&!missedRelease){
   if(mode.selectedIndex===0)release(now)
   if(mode.selectedIndex===2){
    e.target.setPointerCapture(e.pointerId)
@@ -1885,17 +1911,18 @@ window.onpointerup=e=>{
  }
  release(now,-clamp(dx/dy,-1,1)*.75,clamp(curve*4,-1,1),clamp(dy/Math.max(60,now-g.at)/1.2))
 }
-window.onpointercancel=()=>{if(phase==='run')prepare();aimID=null}
-document.onvisibilitychange=()=>{if(document.hidden&&phase==='run')prepare()}
+window.onpointercancel=()=>{gesture=null;aimID=null}
+document.onvisibilitychange=()=>{if(document.hidden&&phase==='run'&&!missedRelease)prepare()}
 function tick(now){
  const t=(now-startTime)/1950
  if(phase==='run'){
   pulseMeter(now,$('bar'),startTime,runBpm)
-  $('bar').className=Math.abs(t-goal)<=width?'active':''
+  runMarker(t)
   $('pin').style.left=clamp(t)*100+'%'
-  if(mode.selectedIndex===1)go.textContent=Math.round(clamp(t/.87)*100)+'%'
+  if(!missedRelease&&mode.selectedIndex===1)go.textContent=Math.round(clamp(t/.87)*100)+'%'
   if(t>=1){
-   prepare();$('tip').textContent='No release · Try again. '+$('tip').textContent
+   const miss=missedRelease||{t:1}
+   deliver(startTime+1950,miss.t,miss.drift,miss.curve,miss.pace)
   }
  }
  const elapsed=(now-releaseTime)/1000

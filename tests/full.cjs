@@ -17,7 +17,7 @@ function releaseAt(fraction){
  ok(bar.style['--beat']>0)
  clock+=1950*(center+radius*(2*fraction-1))/100
  frame(clock)
- ok.equal(bar.className,fraction===.5?'active':'')
+ ok.equal(bar.className,fraction>=0&&fraction<=1?'active':'')
 }
 const press=(y=300)=>({target:el('bGo'),isPrimary:true,pointerId:1,clientY:y,clientX:250})
 el('letsPlay').onclick()
@@ -68,12 +68,23 @@ function send(fraction){
  clock+=3000;frame(clock)
 }
 el('bMode').selectedIndex=0;el('bSpeed').selectedIndex=1
-send(1.5);ok(freeHit);ok.equal(opponent,1);ok.equal(aiLog[0].extra,'No-ball')
+send(-.4);ok.equal(opponent,1);ok(freeHit)
+window.onpointerdown(press());window.onpointerdown(press())
+clock+=1951;frame(clock);clock+=3000;frame(clock)
+ok.equal(opponent,2);ok.equal(aiLog[1].extra,'No-ball')
+window.onpointerdown(press())
+send(1.5);ok(freeHit);ok.equal(opponent,3);ok.equal(aiLog[0].extra,'No-ball')
 window.onpointerdown(press());changeField(2);ok.equal(session.changes,1)
 changeField(4);ok.equal(session.changes,2)
 changeField(3);ok.equal(session.preset,4);closeHub()
-send(.5);ok(!freeHit);ok.equal(aiWickets,0);finishReplay()
-ok.equal(aiLog.length,2)
+send(.85);ok.equal(aiLog.at(-1).offset,0);ok(!freeHit);ok.equal(aiWickets,0);finishReplay()
+ok.equal(aiLog.length,4);ok.equal(aiLog.filter(o=>!o.extra).length,1)
+for(const control of [0,1,2]){
+ el('bMode').selectedIndex=control
+ window.onpointerdown(press());window.onpointerdown(press())
+ clock+=2000;frame(clock);clock+=3000;frame(clock)
+ ok.equal(aiLog.at(-1).extra,'No-ball');ok(freeHit)
+}
 mainMenu();gameType='full';round=1;runs=opponent=12;wickets=1;aiWickets=1;target=13
 popup(true);ok(tied);el('reset').onclick();ok.equal(round,2);ok.equal(target,null);ok.equal(state,'ready')
 exitOpening();mainMenu();launchMode('bat');ok.equal(target,opponent+1)
