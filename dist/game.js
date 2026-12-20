@@ -1737,7 +1737,7 @@ function prepare(){
  wickets3D.forEach(w=>w.rotation.x=0)
  go.hidden=false
  go.textContent=mode.selectedIndex===1?'HOLD':'BOWL'
- $('tip').textContent='Drag to aim · Miss green = no-ball. '+['Tap Bowl, then tap anywhere in green.','Hold the button to build speed. Let go in green.','Tap Bowl, then swipe up and lift in green. Curve for swing.'][mode.selectedIndex]
+ $('tip').textContent=isSwipe()?'Swipe up · Green hits the target · Lift before red to avoid a no-ball':'Drag to aim · Miss green = no-ball. '+['Tap Bowl, then tap anywhere in green.','Hold the button to build speed. Let go in green.','Tap Bowl, then swipe up and lift in green. Curve for swing.'][mode.selectedIndex]
  target();stats()
 }
 function aim(e){
@@ -1752,12 +1752,15 @@ const cue=new T.Mesh(new T.RingGeometry(.69,1,48),new T.MeshBasicMaterial({
  color:0xff2238,transparent:true,depthTest:false,depthWrite:false,fog:false
 }))
 cue.visible=false;cue.renderOrder=100;S.add(cue)
-let missedRelease=null
+const swipeCutoff=.92
+const isSwipe=()=>mode.selectedIndex===2
+const isNoBall=t=>isSwipe()?t>=swipeCutoff:!inGreen(t)
+let pendingRelease=null
 function inGreen(t){return Math.abs(t-goal)<=width+1e-9}
 let footerTop
 function runMarker(t){
- const ring=cue,locked=inGreen(t)&&!missedRelease
- const delta=missedRelease?.t??t
+ const ring=cue,locked=inGreen(t)&&!pendingRelease
+ const delta=pendingRelease?.t??t
  // Interpolate in screen space so the broadcast camera cannot reverse the approach.
  const target=marks[0].position.clone().project(C)
  const bottom=1-2*(footerTop-clamp(innerHeight*.03,12,24)-10)/innerHeight
@@ -1773,17 +1776,19 @@ function runMarker(t){
  $('bar').className=locked?'active':''
 }
 function beginRun(now){
- missedRelease=null
+ pendingRelease=null
  unlock();bouncedAt=false;swings=-1;phase='run';aimID=null;startTime=now;goal=.68+Math.random()*.15
  approachMs=goal*1950
  width=mode.selectedIndex===1?.07-(goal-.68)*.19:.065
  $('setup').hidden=$('read').hidden=true;$('bar').hidden=false
  setMeter($('bar'),goal,width)
+ $('bar').style.setProperty('--cutoff',swipeCutoff*100+'%')
+ $('bar').setAttribute('data-mode',isSwipe()?'swipe':'standard')
  const left=6-log.filter(o=>!o.extra).length
  runBpm=drill?70:left===1?150:left===2?120:aiWickets||(defence&&defence-opponent<=left*2)?95:70
  $('pin').style.left='0%'
  go.hidden=true
- $('tip').textContent=['Tap anywhere when the red ring meets the target','Let go when the red ring meets the target','Swipe up and lift as the rings align'][mode.selectedIndex]
+ $('tip').textContent=['Tap anywhere when the red ring meets the target','Let go when the red ring meets the target','Lift in green for accuracy · Red = no-ball'][mode.selectedIndex]
  footerTop=el('bBottom').getBoundingClientRect().top
  runMarker(0)
 }
@@ -1794,20 +1799,25 @@ function calculate(t,power,drift,curve){
  const bend=(k===2?0:[0,.36,-.36,0,0,0][v])*hand+curve*.46
  const turn=(k===2?[.17,-.17,0,.15,0,0][v]:k===1?[0,0,0,0,.085,-.085][v]:[0,0,0,0,.055,-.04][v])*hand
  const timed=inGreen(t)
- const depth=timed?d:clamp(d+err*.92,-3,14),lateral=timed?x:x+drift+err*.105*direction
+ const miss=isSwipe()&&!isNoBall(t)&&!timed
+ const error=miss?Math.sign(err)*Math.min(1.8,.4+.32*(Math.abs(err)-1)):err
+ const depth=timed?d:clamp(d+error*.92,-3,14)
+ const lateral=timed?x:x+drift*(miss?.25:1)+error*.105*direction
  const end=lateral+Math.max(0,depth)*(turn+(lateral-launch.x+bend)/(20.65-depth))
  const h=depth>0?.023+depth*(k===2?.21:.164)-depth*depth*(k===2?.011:.003):.08-depth*.38
- const extra=!timed?'No-ball':Math.abs(end)>1.03?'Wide':''
+ const extra=isNoBall(t)?'No-ball':Math.abs(end)>1.03?'Wide':''
  const hit=!extra&&Math.abs(end)<.19&&h<.84
  return {speed,bend,depth,lateral,end,h,extra,hit,err,timed,variation:variation.value,offset:Math.hypot(depth-d,lateral-x)}
 }
 function release(now,drift=0,curve=0,pace){
- if(phase!=='run'||missedRelease)return
+ if(phase!=='run'||pendingRelease)return
  const t=(now-startTime)/1950
- if(!inGreen(t)){
+ // Keep the original swipe timing while the bowler finishes the run-up.
+ if(isNoBall(t)||(!inGreen(t)&&t<goal)){
   gesture=null
-  missedRelease={t,drift,curve,pace}
-  $('tip').textContent=(t<goal?'Early':'Late')+' · No-ball at the end of the bar'
+  const due=isNoBall(t)?1:goal
+  pendingRelease={t,drift,curve,pace,due}
+  $('tip').textContent=isNoBall(t)?'No-ball · Missed timing window':'Early · Off target'
   return
  }
  deliver(now,t,drift,curve,pace)
@@ -1818,7 +1828,7 @@ function deliver(now,t,drift=0,curve=0,pace){
  shot=calculate(t,power,drift,curve)
  cue.visible=false
  phase='flight';releaseTime=now;gesture=null
- $('bar').hidden=true;$('tip').textContent=shot.speed+' km/h · '+(shot.timed?variation.value+' · '+lengthName(shot.depth):'No-ball · Missed green')
+ $('bar').hidden=true;$('tip').textContent=shot.speed+' km/h · '+(shot.extra||((shot.timed?variation.value:shot.err<0?'Early':'Late')+' · '+lengthName(shot.depth)))
 }
 function position(u){
  const {depth,lateral,end,h,bend}=shot
@@ -1902,7 +1912,7 @@ window.onpointerdown=e=>{
    if(mode.selectedIndex===2)startSwipe(e,now)
    if(mode.selectedIndex===1)gesture={id:e.pointerId}
   }else if(e.target===R.domElement){aimID=e.pointerId;aim(e)}
- }else if(phase==='run'&&!missedRelease){
+ }else if(phase==='run'&&!pendingRelease){
   if(mode.selectedIndex===0)release(now)
   if(mode.selectedIndex===2)startSwipe(e,now)
  }else if(phase==='review'&&e.target===go){
@@ -1938,16 +1948,21 @@ window.onpointercancel=e=>{
  if(gesture?.id===e.pointerId)gesture=null
  if(aimID===e.pointerId)aimID=null
 }
-document.onvisibilitychange=()=>{if(document.hidden&&phase==='run'&&!missedRelease)prepare()}
+document.onvisibilitychange=()=>{if(document.hidden&&phase==='run'&&!pendingRelease)prepare()}
 function tick(now){
  const t=(now-startTime)/1950
  if(phase==='run'){
   pulseMeter(now,$('bar'),startTime,runBpm)
-  $('pin').style.left=clamp(t)*100+'%'
-  if(!missedRelease&&mode.selectedIndex===1)$('tip').textContent='Lift in green · '+Math.round(clamp(t/.87)*100)+'%'
-  if(t>=1){
-   const miss=missedRelease||{t:1}
-   deliver(startTime+1950,miss.t,miss.drift,miss.curve,miss.pace)
+  $('pin').style.left=clamp(pendingRelease?.due===goal?pendingRelease.t:t)*100+'%'
+  if(!pendingRelease&&mode.selectedIndex===1)$('tip').textContent='Lift in green · '+Math.round(clamp(t/.87)*100)+'%'
+  if(isSwipe()&&!pendingRelease&&t>=swipeCutoff){
+   gesture=null
+   pendingRelease={t:1,due:1}
+   $('tip').textContent='No-ball · Too late'
+  }
+  if(t>=(pendingRelease?.due??1)){
+   const input=pendingRelease||{t:1,due:1}
+   deliver(startTime+1950*input.due,input.t,input.drift,input.curve,input.pace)
   }
  }
  const elapsed=(now-releaseTime)/1000

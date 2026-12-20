@@ -75,7 +75,21 @@ for(const first of [false,true]){
  mainMenu()
 }
 launchMode('bowl');bowlOver();ok(hub.open)
-launchMode('practice');click(1);click(0);click(0);frame(clock);mainMenu()
+launchMode('practice');click(1);click(0);click(0);frame(clock)
+el('bMode').selectedIndex=2
+for(const timing of ['early','green','late',.919,.92,.97,null]){
+ window.onpointerdown(press())
+ const bar=el('bBar'),center=parseFloat(bar.style['--spot'])/100
+ const fraction=({early:.25,green:center,late:center+.07})[timing]??timing
+ clock+=1950*(fraction??1)
+ if(timing!==null)window.onpointerup(press(130))
+ clock+=2200;frame(clock)
+ const result=aiLog.at(-1)
+ ok.equal(result.extra,timing===null||fraction>=.92?'No-ball':'',String(timing))
+ ok.equal(result.offset===0,timing==='green')
+ window.onpointerdown(press())
+}
+mainMenu()
 launchMode('practice');click(0);batOver();batOver();ok.equal(practiceBalls,12)
 mainMenu();click(3);ok(toss.open);toss.close()
 gameType='full';startRound(1,false);click(0);el('captain').selectedIndex=1;click(0)

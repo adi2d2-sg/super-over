@@ -50,3 +50,5 @@ body.bowling canvas{z-index:0;touch-action:none}
 @media(orientation:landscape) and (max-height:520px){.results #home{grid-column:2;grid-row:6}#hub{padding:12px 20px}#hub .cards{margin:7px 0}#hub .actions{margin-top:7px}}
 @media(orientation:landscape) and (max-height:390px){#bSetup{grid-template-columns:1fr 1fr;width:31%;max-width:none}#defend #bSetup>*{font-size:11px;padding:7px 1px}#bSetup #bVariation{grid-column:1/-1}}
 body.bowling{touch-action:none}
+#bBar[data-mode="swipe"]{background:linear-gradient(90deg,#ff983b,#ffe756 var(--lo),#c8fc25 var(--lo),#afff28 var(--hi),#ffe756 var(--hi),#ffac36 var(--cutoff),#e21b36 var(--cutoff))}
+#bBar[data-mode="swipe"]::after{content:'NB';position:absolute;inset:0 0 0 var(--cutoff);display:grid;place-items:center;color:white;font:bold 10px Arial;border-left:2px solid white}
