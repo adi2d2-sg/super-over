@@ -52,7 +52,7 @@ function bowlOver(){
     window.onpointerdown({...press(),target:{closest:()=>null}})
    }
    window.onpointermove(press(190))
-   ok.equal(el('bTip').textContent,'Lift in green')
+   ok.equal(el('bPrompt').textContent,'On target')
   }
   window.onpointerup(press(120))
   ok(el('bGuide').hidden)
@@ -79,6 +79,23 @@ for(const first of [false,true]){
 launchMode('bowl');bowlOver();ok(hub.open)
 launchMode('practice');click(1);click(0);click(0);frame(clock)
 el('bMode').selectedIndex=2
+for(const end of ['late lift','cancel','hold','reverse','delayed']){
+ window.onpointerdown(press())
+ const begin=clock
+ clock+=1950*parseFloat(el('bBar').style['--spot'])/100
+ const stamp=clock
+ if(end==='delayed')clock=begin+1810
+ window.onpointermove({...press(291),timeStamp:stamp})
+ ok.equal(el('bPrompt').textContent,'On target')
+ clock=begin+1820
+ if(end==='cancel')window.onpointercancel(press())
+ else if(end!=='hold')window.onpointerup(press(end==='reverse'?301:100))
+ frame(clock)
+ clock+=2700;frame(clock)
+ ok.equal(aiLog.at(-1).offset,0,end)
+ ok.equal(aiLog.at(-1).extra,'',end)
+ window.onpointerdown(press())
+}
 for(const timing of ['early','green','late',.919,.92,.97,null]){
  window.onpointerdown(press())
  const bar=el('bBar'),center=parseFloat(bar.style['--spot'])/100
