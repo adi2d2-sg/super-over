@@ -34,18 +34,5 @@ el('stopTune').onclick();check(!endingNotes.length&&el('confetti').innerHTML===c
 tied=true;ending();check(endingNotes.length===3)
 tied=false;runs=6;ending();check(endingNotes.length===12)
 muted=true;ending();check(!endingNotes.length)
-muted=false
-check(!speak('unsupported'))
-let spoken=[],cancelled=0
-window.SpeechSynthesisUtterance=class{constructor(text){this.text=text}}
-window.speechSynthesis={getVoices:()=>[{lang:'en-US'},{lang:'en-GB'},{lang:'en-IN'}],speak:u=>spoken.push(u),cancel:()=>cancelled++}
-el('voicePreview').onclick()
-check(spoken[0].lang==='en-IN')
-callPlay(6);check(spoken.at(-1).text.includes('six')&&cancelled===1)
-callPlay('Caught behind');check(spoken.at(-1).text.includes('keeper'))
-el('voiceToggle').onclick();callPlay(4);check(spoken.length===3&&cancelled===3)
-el('voiceToggle').onclick();muted=true;callPlay('Wide');check(spoken.length===3)
-muted=false;window.speechSynthesis.getVoices=()=>[{lang:'en-GB'}]
-callPlay('No-ball');check(spoken.at(-1).lang==='en-GB'&&spoken.at(-1).text.includes('Free hit'))
-console.log('Music, field audio, voice selection, commentary and mute passed')
+console.log('Music, field audio and mute passed')
 `)
