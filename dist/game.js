@@ -362,7 +362,13 @@ function fitPitch(){
  C.projectionMatrixInverse.copy(C.projectionMatrix).invert()
 }
 let fieldRotation=0,cachedGaps={}
-let caught=false,contactMade=false,shot,field=[],angle=0,expert=false,swipe=true,power=1,gesture
+function supportsTouch(device){
+ const points=device.navigator?.maxTouchPoints
+ return typeof points==='number'?points>0:!!device.matchMedia?.('(any-pointer: coarse)')?.matches
+}
+const touchDefault=supportsTouch(window)
+el('bMode').selectedIndex=touchDefault?2:0
+let caught=false,contactMade=false,shot,field=[],angle=0,expert=false,swipe=touchDefault,power=1,gesture
 const PI=Math.PI
 function boundary(a){
  const y=10*Math.cos(a)
@@ -1403,17 +1409,49 @@ function closeHub(){hub.close()}
 function selectBox(id,title,items,pick=0){
  return '<label>'+title+'<select id="'+id+'">'+items.map((v,i)=>'<option '+(pick===i?'selected':'')+'>'+v+'</option>').join('')+'</select></label>'
 }
+const lessons=[
+ ['Batting','Classic','Choose Left, Straight or Right. A, S and D do the same on a keyboard.','Click Play Ball or press Space. When the marker reaches green, click Swing or press Space again.','Try a straight grounded shot first.'],
+ ['Batting','Swipe','Tap Play Ball. Start a drag anywhere on the pitch or on the Swipe pad.','Drag toward a gap and lift in green. With a mouse, hold the left button, drag and release.','Swipe faster for more power. A tap alone won’t swing.'],
+ ['Bowling','Classic','Click Bowl to start the run-up. Watch the red ring approach the target.','Click once on the field when the rings meet and the marker is in green.','Use the mouse for both clicks. Missing green costs a no-ball.'],
+ ['Bowling','Swipe','Tap Bowl, then swipe up anywhere on the field as the marker enters green. You can also drag up from Bowl.','Watch for “On target”. Once timing locks, lift your finger. Mouse users can drag upward with the left button held.','Early or late strokes miss the target. Reach the red end zone without a swipe and it’s a no-ball.'],
+ ['Bowling','Precision','Press and keep holding Hold with your finger or left mouse button. The run-up starts immediately.','Release when the red ring meets the target and the timing marker is in green.','Use one continuous press. Releasing outside green costs a no-ball.']
+]
+let trainingDefaults=null
+function tutorial(i=touchDefault?1:0){
+ const [sport,modeName,startStep,finishStep,tip]=lessons[i],bat=i<2
+ const setup=bat?'Move along the crease with the arrows or Q / E. Use Front foot (F) for full balls or Back foot (B) for short ones. Choose Grounded or Lofted.':'Tap the ball to change seam, drag it up or down for spin, then set speed. Aim on the pitch. Extreme speed or spin makes the marker move faster.'
+ const controls=bat?'Switch with the mode button between balls.':'Switch under Setup before bowling.'
+ panel('HOW TO PLAY · '+(i+1)+' / 5',sport+' · '+modeName,
+ '<div class="lessons">'+lessons.map(([s,m],n)=>'<button aria-pressed="'+(n===i)+'" data-do="'+(n+3)+'">'+(s==='Batting'?'Bat':'Bowl')+' · '+m+'</button>').join('')+'</div>'+
+ '<ol class="steps"><li>'+setup+'</li><li>'+startStep+'</li><li>'+finishStep+'</li></ol><div class="timingDemo" aria-hidden="true"><i></i></div><p><b>'+tip+'</b></p><p>'+controls+'</p>',[
+ ['Practice '+modeName,()=>{
+  trainingDefaults={swipe,bowl:el('bMode').selectedIndex}
+  launchMode('practice')
+  if(bat){swipe=i===1;netLength=-1;practiceBalls=0;gameType='nets';closeHub();begin(1,true)}
+  else{el('bMode').selectedIndex=[0,2,1][i-2];gameType='drill';closeHub();startBowling(null)}
+ },true],['Next lesson',()=>tutorial((i+1)%lessons.length)],['Menu',mainMenu]])
+ const handle=hub.onclick
+ hub.onclick=e=>{
+  const b=e.target.closest('[data-do]')
+  if(b&&+b.dataset.do>=3)tutorial(+b.dataset.do-3)
+  else handle(e)
+ }
+}
 function mainMenu(){
+ if(trainingDefaults){
+  swipe=trainingDefaults.swipe;el('bMode').selectedIndex=trainingDefaults.bowl;trainingDefaults=null
+ }
  modal.close();mapDialog.close();toss.close();clearEnding();stopGesture()
  if(bowling)bowling.destroy()
  introStart=null;el('intro').hidden=true
  state='menu';document.body.className='menu';gameType='menu';tied=false
  const choices=[['Full Super Over','Toss, bat and bowl. Play both innings.'],['Batting Challenge','Chase a simulated score in six balls.'],['Bowling Challenge','Defend a score against three AI batters.'],['Practice','Unlimited batting or bowling drills.']]
- panel('PLAY','Choose your match','<div class="cards">'+choices.map(([name,desc],i)=>'<button data-do="'+(i+3)+'" class="'+(!i?'primary':'')+'">'+name+'<span>'+desc+'</span></button>').join('')+'</div>',[
+ panel('PLAY','Choose your match','<div class="cards">'+choices.map(([name,desc],i)=>'<button data-do="'+(i+3)+'" class="'+(!i?'primary':'')+'">'+name+'<span>'+desc+'</span></button>').join('')+'</div><button class="howTo" data-do="7">How to play · '+(touchDefault?'Swipe':'Classic')+' by default</button>',[
  ['Career · '+career.xp+' XP',showCareer],['Stadium',groundMenu],['Title screen',()=>location.reload()]])
  const choose=hub.onclick
  hub.onclick=e=>{
   const b=e.target.closest('[data-do]')
+  if(b&&+b.dataset.do===7)return tutorial()
   if(b&&+b.dataset.do>=3)launchMode(['full','bat','bowl','practice'][+b.dataset.do-3])
   else choose(e)
  }

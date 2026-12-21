@@ -34,6 +34,19 @@ function releaseAt(fraction){
 }
 const press=(y=300)=>({target:el('bGo'),isPrimary:true,pointerId:1,clientY:y,clientX:250})
 el('letsPlay').onclick()
+ok(!swipe&&el('bMode').selectedIndex===0)
+ok(supportsTouch({navigator:{maxTouchPoints:10},matchMedia:()=>({matches:false})}))
+ok(!supportsTouch({navigator:{maxTouchPoints:0},matchMedia:()=>({matches:true})}))
+ok(supportsTouch({matchMedia:()=>({matches:true})}))
+for(let i=0;i<5;i++){
+ click(7);ok(hub.innerHTML.includes('Batting · Classic'))
+ click(i+3);ok(hub.innerHTML.includes(lessons[i][0]+' · '+lessons[i][1]))
+ click(0)
+ if(i<2){ok.equal(gameType,'nets');ok.equal(swipe,i===1)}
+ else{click(0);click(0);ok.equal(gameType,'drill');ok.equal(el('bMode').selectedIndex,[0,2,1][i-2])}
+ mainMenu();ok(!swipe&&el('bMode').selectedIndex===0)
+}
+click(7);click(1);ok(hub.innerHTML.includes('Batting · Swipe'));click(2)
 for(let i=0;i<8;i++)ok(limits(preset(i)).valid,'illegal '+i+' '+limits(preset(i)).label)
 function bowlOver(){
  click(0);click(0);ok(bowling);frame(clock)

@@ -126,3 +126,14 @@ body.bowling{touch-action:none}
  #defend #bSpeed{margin:9px 0}
  #defend #bBottom:has(#bLab:not([hidden])) #bGo{padding:8px}
 }
+#hub .howTo{width:100%;color:#dcff43;background:#0a1e37;border-color:#9bbb4d}
+#hub .lessons{display:flex;gap:6px;flex-wrap:wrap}
+#hub .lessons button{flex:auto;font-size:13px;padding:10px 7px}
+#hub .lessons [aria-pressed=true]{background:#dcff43;color:#071831}
+#hub .steps{padding-left:24px;color:#edf5ff;font-size:15px;line-height:1.45}
+#hub .steps li{padding-left:4px;margin:10px 0}
+#hub .steps li::marker,#hub .timingDemo+p b{color:#dcff43;font-weight:800}
+.timingDemo{border-radius:20px;height:12px;position:relative;margin:19px 4px;background:linear-gradient(90deg,#ff8334,#ffdf50 62%,#98fa40 64% 77%,#ffaf42 79%,#ff3345 92%)}
+.timingDemo i{position:absolute;top:-5px;width:5px;height:22px;border-radius:4px;background:white;box-shadow:0 1px 5px #081424;left:70%}
+@media(prefers-reduced-motion:no-preference){.timingDemo i{animation:demoRelease 2.8s infinite linear}}
+@keyframes demoRelease{0%{left:0}55%,90%{left:70%}100%{left:70%;opacity:0}}
