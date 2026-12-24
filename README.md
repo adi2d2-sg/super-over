@@ -2,6 +2,12 @@
 
 A single-player, six-ball cricket game for desktop and touch devices. Choose a full match, a batting or bowling challenge, or practice. The main menu includes interactive control lessons.
 
+## Game design
+
+[Read the design document](docs/DESIGN.md) · [Illustrated PDF](docs/Super-Over-Design.pdf)
+
+The release 42 record explains match rules, input, timing, scoring and presentation. It also traces major decisions to source commits and separates shipped features from experiments.
+
 ## Play locally
 
 Run `python3 -m http.server 8000 --directory dist` from the repository root and visit http://localhost:8000 in a WebGL-enabled browser. No build step is required.
