@@ -1,3 +1,4 @@
+const PI=Math.PI
 const T=THREE,S=new T.Scene,C=new T.PerspectiveCamera(46,1,.05,160),R=new T.WebGLRenderer({antialias:true,alpha:true})
 document.body.append(R.domElement)
 function group(p,x=0,y=0,z=0){let g=new T.Group;p.add(g);g.position.set(x,y,z);return g}
@@ -69,40 +70,49 @@ function bendTo(root,target,upper,lower,pole){
  return root.clone().addScaledVector(axis,along).addScaledVector(side,Math.sqrt(Math.max(0,upper*upper-along*along)))
 }
 function poseBody({p,willow,bone,rest}){
- const {load=0,release=0}=p.swing||{},euler=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ'))
+ const k=p.swing
+ if(!k)return
+ const euler=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ'))
  const put=(name,at,q)=>{bone[name].position.copy(at);bone[name].quaternion.copy(q)}
  const follow=(name,parent)=>bone[parent].position.clone().add(rest[name].clone().sub(rest[parent]).applyQuaternion(bone[parent].quaternion))
- // Crouch over the bat, then stand tall and open up through the shot.
- const crouch=1-.6*release,lean=.5*crouch,open=.35*release-.14*load*(1-release)
- p.updateMatrixWorld(true)
- put('pelvis',V(0,rest.pelvis.y-.075*crouch,rest.pelvis.z+.10*crouch),euler(-lean*.45,open*.4,0))
- ;['spine_01','spine_02','spine_03'].forEach((name,i)=>put(name,follow(name,i?'spine_0'+i:'pelvis'),euler(-lean*(.6+.2*i),open*(.6+.2*i),0)))
- const chest=bone.spine_03.quaternion,look=p.head.quaternion
+ const wristAt=(s,grip)=>V(s*GRIP_WRIST.x,grip+GRIP_WRIST.y,GRIP_WRIST.z).applyQuaternion(willow.quaternion).add(willow.position)
+ // Hips sit between the feet and lead the shoulders round. If the bat is out of reach the whole
+ // upper body moves towards it.
+ const lead=(k.turn+1.29)*.22,hips=k.local(V(k.hip.x,rest.pelvis.y-k.hip.y,k.hip.z)),chest=new T.Quaternion
+ for(let pass=0;pass<4;pass++){
+  put('pelvis',hips,euler(-k.lean*.45,lead,0))
+  ;['spine_01','spine_02','spine_03'].forEach((name,i)=>put(name,follow(name,i?'spine_0'+i:'pelvis'),euler(-k.lean*(.6+.2*i),lead*(.66-.33*i),0)))
+  chest.copy(bone.spine_03.quaternion)
+  for(const [side,s,grip] of [['_l',-1,GRIPS[0]],['_r',1,GRIPS[1]]]){
+   put('clavicle'+side,follow('clavicle'+side,'spine_03'),chest)
+   const gap=wristAt(s,grip).sub(follow('upperarm'+side,'clavicle'+side)),length=gap.length()
+   const short=length-.11-.98*(rest['upperarm'+side].distanceTo(rest['lowerarm'+side])+rest['lowerarm'+side].distanceTo(rest['hand'+side]))
+   if(short>0)hips.addScaledVector(gap,short/length*(pass?1:.8))
+  }
+ }
+ const look=p.head.quaternion
  put('neck_01',follow('neck_01','spine_03'),chest.clone().slerp(look,.5))
  put('Head',follow('Head','neck_01'),look)
- // Feet stay planted where the code-built feet are, level with the ground.
- for(const [side,s,leg] of [['_l',-1,p.frontLeg],['_r',1,p.backLeg]]){
-  const hip=follow('thigh'+side,'pelvis'),foot=p.worldToLocal(leg.knee.localToWorld(V(0,-.41,0)))
-  foot.x*=1.25
-  const ground=p.localToWorld(foot.clone());ground.y=rest['foot'+side].y+.012;p.worldToLocal(ground)
-  const level=p.quaternion.clone().invert().multiply(euler(0,new T.Euler().setFromQuaternion(p.quaternion,'YXZ').y,0))
-  if(p.scale.x<0)level.set(level.x,-level.y,-level.z,level.w)
-  const pole=V(s*.28,0,-1),calf='calf'+side,shin=rest[calf].y-rest['foot'+side].y,thigh=rest['thigh'+side].y-rest[calf].y
+ // Feet stay level where the shot puts them. The back heel lifts as the weight goes through.
+ for(const [side,s,at] of [['_l',-1,k.front],['_r',1,k.back]]){
+  const hip=follow('thigh'+side,'pelvis'),heel=s>0?k.heel:0,face=new T.Vector3(Math.sin(at.y*deg),0,-Math.cos(at.y*deg))
+  const ground=k.local(V(at.x,rest['foot'+side].y+.012+.06*heel,at.z).addScaledVector(face,.03*heel))
+  const level=k.inverse.clone().multiply(euler(-.5*heel,-at.y*deg,0)),toes=face.applyQuaternion(k.inverse)
+  const pole=toes.clone().add(V(s*.18,0,0)),calf='calf'+side,shin=rest[calf].distanceTo(rest['foot'+side]),thigh=rest['thigh'+side].distanceTo(rest[calf])
   const knee=bendTo(hip,ground,thigh,shin,pole),down=V(0,-1,0),front=V(0,0,-1)
   put('thigh'+side,hip,turnTo(down,front,knee.clone().sub(hip),pole))
   put(calf,knee,turnTo(rest['foot'+side].clone().sub(rest[calf]),front,ground.clone().sub(knee),pole))
-  put('foot'+side,ground,level.multiply(euler(0,-s*.12,0)));put('ball'+side,follow('ball'+side,'foot'+side),bone['foot'+side].quaternion)
+  put('foot'+side,ground,level);put('ball'+side,follow('ball'+side,'foot'+side),bone['foot'+side].quaternion)
  }
  // Hands close on the handle. Each shoulder slides a little towards a grip that is far away.
  for(const [side,s,grip] of [['_l',-1,GRIPS[0]],['_r',1,GRIPS[1]]]){
-  const at=V(s*GRIP_WRIST.x,grip+GRIP_WRIST.y,GRIP_WRIST.z).applyQuaternion(willow.quaternion).add(willow.position)
+  const at=wristAt(s,grip)
   const upper='upperarm'+side,lower='lowerarm'+side,hand='hand'+side
-  put('clavicle'+side,follow('clavicle'+side,'spine_03'),chest)
   const shoulder=follow(upper,'clavicle'+side),a=rest[upper].distanceTo(rest[lower]),b=rest[lower].distanceTo(rest[hand])
   const far=at.clone().sub(shoulder),need=far.length()-(a+b)*.98
   shoulder.addScaledVector(far.clone().normalize(),Math.max(0,Math.min(.15,need)))
   // The glove is modelled on the handle, so it turns with the bat and the arm reaches its wrist.
-  const wrist=at.clone(),pole=V(s*.9,-.5,.5),rest1=V(s,0,0),back=V(0,0,1)
+  const wrist=at.clone(),pole=V(s*.55,-1,.35),rest1=V(s,0,0),back=V(0,0,1)
   const elbow=bendTo(shoulder,wrist,a,b,pole)
   put(upper,shoulder,turnTo(rest1,back,elbow.clone().sub(shoulder),pole))
   put(lower,elbow,turnTo(rest1,back,wrist.clone().sub(elbow),pole))
@@ -342,23 +352,167 @@ function setLineup(){
  el('striker').textContent=striker.name+' · '+(striker.hand===1?'LHB':'RHB')
 }
 function guardX(){return -.36*rigSide()-crease*.23}
-function battingPose(now,load,release,reach){
- const side=rigSide()
- man.swing={load,release}
- const turn=-1.29+.47*release+side*aim*.08
- man.rotation.order='YXZ'
- man.rotation.set(-.075,side*turn,0,'YXZ')
- // Keep the helmet looking down the pitch as the shoulders open.
- man.head.rotation.y=-turn-side*.06
- man.head.rotation.x=.045
- const step=backFoot?-.085:.085
- man.frontLeg.rotation.set(.18, .34,-.17-step)
- man.backLeg.rotation.set(.19,-.08,.17-step)
- man.frontLeg.knee.rotation.x=-.33
- man.backLeg.knee.rotation.x=-.34
- man.position.y=-.022
- bat.rotation.set(.035+.11*load,.08,-.02+.22+.67*load+.04*Math.sin(now*.004)-release*(high?3.35:2.6))
- bat.position.set(.025-.10*release,1.033+.105*load+.15*release,-.316-side*.21*reach*load)
+// ---- Shots ----
+// Poses are written for a right-hander in pitch space: x to the off side, y up, -z to the bowler,
+// measured from the batter's guard. A left-hander is the mirror image. Every shot shares one
+// backlift, then has its own contact, mid-swing and finish. Scoring never reads any of this.
+const SWING=.14,DWELL=.95,DWELL_PACE=.4,CONTACT=.3
+let stroke=null
+const vec=(x,y,z)=>new T.Vector3(x,y,z),unit=(x,y,z)=>vec(x,y,z).normalize(),deg=PI/180
+// Bat turned so its toe points one way and its face the other.
+function batTurn(toe,face){
+ const y=toe.clone().negate(),x=face.clone().negate().addScaledVector(y,face.dot(y)).normalize()
+ return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(x,y,x.clone().cross(y)))
+}
+// Straight bat: swung in the upright plane of the shot. 0 hangs down, 90 points along the shot.
+const straightBat=(o,a)=>{const d=vec(Math.sin(o),0,-Math.cos(o)),c=Math.cos(a*deg),n=Math.sin(a*deg)
+ return batTurn(d.clone().multiplyScalar(n).add(vec(0,-c,0)),d.multiplyScalar(c).add(vec(0,n,0)))}
+// Cross bat: swung around the body. 0 points at the bowler, 90 to the off, -90 to leg.
+const crossBat=(a,rise,roll=0)=>{const c=Math.cos(rise*deg),toe=vec(Math.sin(a*deg)*c,Math.sin(rise*deg),-Math.cos(a*deg)*c)
+ return batTurn(toe,vec(-Math.cos(a*deg),roll,-Math.sin(a*deg)))}
+const pose=(grip,bat,turn,lean,hip,front,back,look,heel=0)=>({grip:vec(...grip),bat,turn,lean,hip:vec(...hip),front:vec(...front),back:vec(...back),look:vec(...look),heel})
+function mixPose(a,b,t){
+ const out={bat:a.bat.clone().slerp(b.bat,t)}
+ for(const k of ['grip','hip','front','back','look'])out[k]=a[k].clone().lerp(b[k],t)
+ for(const k of ['turn','lean','heel'])out[k]=a[k]+(b[k]-a[k])*t
+ return out
+}
+// Feet are x, toe direction (0 bowler, 90 off) and z. Hips are x, drop and z.
+const BOWLER=[.1,1.35,-6]
+const guardFoot=[.02,82,-.25],anchorFoot=[.02,88,.25]
+const backlift=back=>pose([.2,1.1,.2],straightBat(0,-128),-1.38,.4,[-.02,.07,back?.1:-.04],
+ back?[.02,75,-.16]:[.05,70,-.36],back?[.05,88,.34]:anchorFoot,BOWLER)
+function pickShot(a,loft,kind,back){
+ // Angle from the bowler: positive to the off side, for either hand.
+ const o=Math.atan2(Math.sin(-a*rigSide()),Math.cos(a)),d=o/deg,short=kind==='Bouncer',full=kind==='Full'||kind==='Yorker'
+ let type,name
+ if(d>=115){
+  if(loft&&short)type='upperCut',name='Upper cut'
+  else type='lateCut',name='Late cut'
+ }else if(d>=62)type='cut',name=back||short?'Square cut':'Square drive'
+ else if(d>=-42){
+  type=back?'punch':'drive'
+  name=d>38?'Cover drive':d>14?'Off drive':d>-14?'Straight drive':'On drive'
+  if(back)name=d>14?'Back-foot punch':'Back-foot drive'
+ }else if(d>=-125){
+  if(short&&(loft||d<-95))type='hook',name='Hook shot'
+  else if(back||short)type='pull',name='Pull shot'
+  else if(full&&d<-72)type=loft?'slog':'sweep',name=loft?'Slog sweep':'Sweep'
+  else if(d>=-80)type='flick',name='Flick'
+  else type='pull',name='Pull shot'
+ }else if(loft)type=short?'hook':'ramp',name=short?'Hook shot':'Ramp shot'
+ else type='glance',name='Leg glance'
+ if(loft&&['drive','punch','cut','flick','pull'].includes(type))name='Lofted '+name.toLowerCase()
+ return {type,name,o,loft,back}
+}
+// Contact, mid-swing and finish for one shot. ball is where bat should meet it.
+function shotPoses({type,o,loft},ball){
+ const sin=Math.sin(o),cos=Math.cos(o),x=ball.x,along=(k,y,z=0)=>[.16+sin*k,y,z-cos*k]
+ const meet=(bat,at)=>{const toe=vec(0,-1,0).applyQuaternion(bat);return [at.x-toe.x*.48,at.y-toe.y*.48,at.z-toe.z*.48]}
+ const away=[sin*6,1.2,-cos*6],eye=[ball.x,ball.y,ball.z]
+ const stepOut=[Math.max(.02,Math.min(.4,x-.14)),40-20*cos+30*Math.max(0,sin),-.62]
+ let c,m,f
+ if(type==='drive'||type==='punch'){
+  const on=type==='drive',front=on?stepOut:[.06,60,-.1],back=on?[.03,80,.24]:[.14,82,.34],mid=on?-.24:.12
+  const hit=straightBat(o,loft?14:4)
+  c=pose(meet(hit,ball),hit,-1.2,on?.5:.22,[.02,on?.13:.02,mid],front,back,eye,on?.4:0)
+  m=pose(along(.38,1.22,mid),straightBat(o,loft?112:92),-1.0,.28,[.03,on?.09:0,mid-.02],front,back,away,.7)
+  f=loft?pose([-.06,1.5,mid-.16],straightBat(o,232),-.62,.06,[.02,.03,mid-.03],front,back,away,1)
+   :pose(along(.3,1.36,mid),straightBat(o,152),-.88,.14,[.03,.06,mid-.02],front,back,away,.8)
+ }else if(type==='flick'){
+  const hit=straightBat(-.35,6)
+  c=pose(meet(hit,ball),hit,-1.02,.42,[.02,.1,-.2],[.0,38,-.5],anchorFoot,eye,.3)
+  m=pose([.0,1.12,-.5],crossBat(-48,14,.4),-.72,.26,[.02,.07,-.2],[.0,30,-.5],anchorFoot,away,.6)
+  f=loft?pose([-.2,1.42,-.3],crossBat(-140,34),-.3,.08,[.0,.03,-.2],[.0,25,-.5],anchorFoot,away,1)
+   :pose([-.16,1.24,-.42],crossBat(-88,42),-.5,.14,[.01,.05,-.2],[.0,28,-.5],anchorFoot,away,.7)
+ }else if(type==='cut'){
+  const hit=crossBat(104,-14),front=[-.02,70,-.12],back=[.1,96,.3]
+  c=pose(meet(hit,ball),hit,-1.5,.42,[-.1,.1,.12],front,back,eye)
+  m=pose([.42,1.12,-.12],crossBat(42,-4),-1.34,.32,[-.08,.08,.1],front,back,away,.2)
+  f=pose([.06,1.3,-.34],crossBat(loft?-70:-48,loft?38:22),-1.05,.18,[-.06,.05,.08],front,back,away,.4)
+ }else if(type==='lateCut'){
+  const hit=crossBat(128,-36),front=[.0,85,.0],back=[.12,105,.36]
+  c=pose(meet(hit,ball),hit,-1.78,.5,[-.04,.13,.2],front,back,eye)
+  m=pose([.4,.98,.12],crossBat(104,-42),-1.76,.48,[-.04,.13,.2],front,back,[2,.6,2.5])
+  f=pose([.38,1.0,.02],crossBat(80,-34),-1.7,.42,[-.04,.11,.2],front,back,[4,.7,5])
+ }else if(type==='upperCut'){
+  const hit=crossBat(112,12,.7),front=[.08,80,-.06],back=[.18,95,.34]
+  c=pose(meet(hit,ball),hit,-1.5,-.08,[-.08,.0,.14],front,back,eye)
+  m=pose([.36,1.42,.02],crossBat(104,48,.7),-1.52,-.14,[-.08,.0,.14],front,back,away)
+  f=pose([.24,1.52,-.02],crossBat(96,78,.5),-1.5,-.12,[-.08,.0,.14],front,back,away,.2)
+ }else if(type==='pull'||type==='hook'){
+  const up=type==='hook'?22:loft?16:-4,front=[-.26,18,-.2],back=[.12,46,.3]
+  const hit=crossBat(24,type==='hook'?8:-6)
+  c=pose(meet(hit,ball),hit,-.62,type==='hook'?.0:.2,[-.06,.05,.1],front,back,eye,.3)
+  m=pose([-.2,1.26+up*.004,-.4],crossBat(-62,up),-.12,.06,[-.08,.03,.08],front,back,away,.6)
+  f=pose([-.36,1.42,-.06],crossBat(-158,up+22),.3,.0,[-.1,.01,.06],front,back,away,1)
+ }else if(type==='sweep'||type==='slog'){
+  const front=[Math.max(.04,Math.min(.34,x-.1)),20,-.6],back=[-.02,50,.36],down=type==='slog'?.3:.4
+  const hit=crossBat(30,-26)
+  c=pose(meet(hit,ball),hit,-.82,.5,[.03,down,-.16],front,back,eye,1)
+  m=pose([-.12,.86,-.6],crossBat(-66,type==='slog'?16:-10),-.4,.36,[.02,down,-.17],front,back,away,1)
+  f=pose([-.3,1.08,-.3],crossBat(-156,type==='slog'?44:20),-.02,.18,[.0,down-.03,-.17],front,back,away,1)
+ }else if(type==='ramp'){
+  const front=[.1,45,-.42],back=[.0,60,.28],hit=batTurn(unit(.25,-.18,-.95),unit(0,.9,-.3))
+  c=pose(meet(hit,ball),hit,-.75,.5,[.04,.26,-.08],front,back,eye,.6)
+  m=pose([.1,1.02,-.48],batTurn(unit(.1,.55,-.83),unit(0,.83,.55)),-.7,.36,[.04,.24,-.08],front,back,[-1,2,3],.6)
+  f=pose([.04,1.2,-.38],batTurn(unit(0,.95,-.3),unit(0,.3,.95)),-.72,.22,[.03,.2,-.08],front,back,[-2,2.4,4],.6)
+ }else{ // Leg glance
+  const front=[.0,45,-.4],hit=batTurn(unit(.04,-1,-.12),unit(-.72,0,-.7))
+  c=pose(meet(hit,ball),hit,-1.02,.44,[.03,.1,-.14],front,anchorFoot,eye,.2)
+  m=pose([.06,.98,-.42],batTurn(unit(-.35,-.88,-.3),unit(-.9,.3,.2)),-.9,.4,[.03,.09,-.14],front,anchorFoot,[-2,.6,1.5],.3)
+  f=pose([.02,1.04,-.4],batTurn(unit(-.72,-.6,-.12),unit(-.55,.7,.4)),-.8,.34,[.02,.08,-.14],front,anchorFoot,[-3,.7,4],.4)
+ }
+ return [c,m,f]
+}
+// Where the bat meets the ball, in pitch space: near the real ball, within what the shot allows.
+const CONTACT_AT={drive:[.04,.5,.28,.75,-.72],punch:[.04,.46,.5,1.05,-.34],flick:[-.05,.3,.3,.62,-.5],cut:[.62,.95,.55,1.15,.06],
+ lateCut:[.55,.8,.4,.8,.42],upperCut:[.52,.75,1.35,1.6,.04],pull:[.05,.4,.75,1.25,-.62],hook:[.02,.3,1.3,1.55,-.55],
+ sweep:[.12,.44,.22,.45,-.98],slog:[.12,.44,.25,.6,-.98],ramp:[.1,.36,.45,.9,-.95],glance:[-.02,.26,.3,.62,-.42]}
+function contactPoint(type){
+ const [x0,x1,y0,y1,z]=CONTACT_AT[type],side=rigSide()
+ return vec(Math.max(x0,Math.min(x1,(landing-man.position.x)*side)),Math.max(y0,Math.min(y1,height)),z)
+}
+function playStroke(kind,back){
+ stroke=pickShot(angle,high,kind,back)
+ stroke.ball=contactPoint(stroke.type);stroke.poses=shotPoses(stroke,stroke.ball)
+ // The ball touches the face of the bat, not its middle.
+ stroke.touch=stroke.ball.clone().add(vec(-1,0,0).applyQuaternion(stroke.poses[0].bat).multiplyScalar(.14))
+ stroke.from=ball.position.clone()
+ return stroke
+}
+// load raises the bat. release runs from the top of the backlift (0) through contact (.3) to the finish (1).
+function battingPose(now,load,release){
+ const side=rigSide(),ease=t=>t*t*(3-2*t),lift=backlift(stroke?stroke.back:backFoot)
+ let k
+ if(release>0){
+  const [c,m,f]=(stroke||(stroke=Object.assign(pickShot(angle,high,length,backFoot),{idle:true}),stroke.poses=shotPoses(stroke,contactPoint(stroke.type)),stroke)).poses
+  // Shots across the line bring the bat round the off side, not behind the head.
+  const u=(release/CONTACT)**1.4,round=/pull|hook|ramp/.test(stroke.type)
+  const wide=round&&release<CONTACT&&Object.assign(mixPose(lift,c,.55),{grip:vec(.3,stroke.type==='ramp'?1:1.2,.02),bat:crossBat(108,stroke.type==='hook'?20:6)})
+  k=release<CONTACT?wide?u<.5?mixPose(lift,wide,u*2):mixPose(wide,c,u*2-1):mixPose(lift,c,u):release<.58?mixPose(c,m,(release-CONTACT)/(.58-CONTACT)):mixPose(m,f,Math.sin((release-.58)/.42*PI/2))
+ }else{
+  if(stroke?.idle)stroke=null
+  // The guard: bat down behind the back foot, ready for the tap.
+  const frame=new T.Quaternion().setFromEuler(new T.Euler(-.075,-1.29,0,'YXZ'))
+  const bat=frame.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(.035,.08,.49)))
+  const guard=pose([0,0,0],bat,-1.29,.5,[-.05,.085,.02],guardFoot,anchorFoot,BOWLER)
+  guard.grip.set(.025,1.033,-.316).applyQuaternion(frame).add(vec(0,-.165,0).applyQuaternion(bat))
+  k=mixPose(guard,lift,ease(load))
+ }
+ const frame=new T.Quaternion().setFromEuler(new T.Euler(-.075,k.turn,0,'YXZ')),inverse=frame.clone().invert()
+ const local=v=>v.clone().add(vec(0,.022,0)).applyQuaternion(inverse)
+ man.rotation.set(-.075,side*k.turn,0,'YXZ');man.position.y=-.022
+ bat.quaternion.copy(inverse).multiply(k.bat)
+ bat.position.copy(local(k.grip.clone().add(vec(0,.165,0).applyQuaternion(k.bat))))
+ // Eyes follow the ball, as far as the neck allows.
+ const eye=k.look.clone().sub(vec(k.hip.x,1.55-k.hip.y,k.hip.z)).applyQuaternion(inverse).normalize()
+ man.head.rotation.set(Math.max(-.42,Math.min(.5,Math.asin(eye.y))),Math.max(-1.35,Math.min(1.35,Math.atan2(-eye.x,-eye.z))),0,'YXZ')
+ man.swing={...k,frame,local,inverse}
+ // The code-built legs only suggest the stride; the skinned body places both feet.
+ const reach=Math.max(-.5,Math.min(.5,(k.front.z+.25)*.8))
+ man.frontLeg.rotation.set(.18,.34,-.17+reach);man.backLeg.rotation.set(.19,-.08,.17+Math.max(-.2,Math.min(.2,(k.back.z-.25)*.8)))
+ man.frontLeg.knee.rotation.x=-.33;man.backLeg.knee.rotation.x=-.34
  gripBat()
 }
 let ball=dress(box(S,0xe01330,0,0,0,.105,.105,.105,orb),'ball');ball.visible=false
@@ -514,7 +668,6 @@ function supportsTouch(device){
 const touchDefault=supportsTouch(window)
 el('bMode').selectedIndex=touchDefault?2:0
 let caught=false,contactMade=false,shot,field=[],angle=0,expert=false,swipe=touchDefault,power=1,gesture
-const PI=Math.PI
 function boundary(a){
  const y=10*Math.cos(a)
  return y+Math.sqrt(43*43-100+y*y)
@@ -1260,7 +1413,30 @@ function matchAudio(t){
  if(t>=bounce&&!bounced){bounced=true;if(!sample(slow?'bounce2':'bounce1',.62,slow?.91:1.06))thump(245,.14)}
 }
 
+// The camera stays on the batter while the shot is played, then the ball is followed. The replay
+// clock runs slowly during that time so ball and fielders carry on without a jump.
+let impact=null
+const dwelling=()=>contactMade&&!!stroke
+function replayClock(raw){
+ if(!dwelling())return raw
+ const t=raw-SWING
+ return t<=0?0:t<DWELL?t*DWELL_PACE:t-DWELL*(1-DWELL_PACE)
+}
+const showTime=q=>dwelling()?q+SWING+DWELL*(1-DWELL_PACE):q
+function strokeCamera(raw){
+ const side=rigSide(),t=Math.min(1,raw/(SWING+DWELL)),cam=replayCam,tall=innerWidth<innerHeight
+ cam.aspect=innerWidth/innerHeight;cam.fov=tall?44:36
+ cam.position.set(man.position.x+side*(2.05-.25*t),1.32,-4.55+.35*t);cam.lookAt(man.position.x+side*.14,1.0,-.12)
+ cam.updateProjectionMatrix()
+ // The ball reaches the bat first, then leaves along the path the score used.
+ const at=stroke.touch.clone();at.x=man.position.x+side*at.x
+ if(raw<SWING)ball.position.copy(stroke.from).lerp(at,raw/SWING)
+ else{const d=Math.hypot(ball.position.x-landing,ball.position.z+.45);ball.position.add(at.sub(vec(landing,height,-.45)).multiplyScalar(Math.max(0,1-d/7)))}
+ ball.visible=true;man.visible=true
+ for(const p of runners)p.visible=false
+}
 function beginReplay(){
+ el('shotName').hidden=!stroke||!contactMade;el('shotName').textContent=stroke?stroke.name:''
  slowCut=false;runStep=-1;fieldImpact=false
  if(high&&contactMade&&!muted){
   const swell=playClip('stands',0,1.13,'crowd')
@@ -1284,6 +1460,7 @@ function beginReplay(){
 }
 function finishReplay(){
  if(state!=='result')return
+ stroke=null;impact=null;el('shotName').hidden=true
  signal();el('replayFlag').hidden=true;skip.hidden=true;banner.hidden=true
  for(const [o,p,r,v] of actors){o.position.copy(p);o.rotation.copy(r);o.visible=v}
  for(const src of sounds)src.stop()
@@ -1425,15 +1602,18 @@ const strength=quality*power*(poor?.74:1)*(gap===2?.69:1)
 shot=missed?null:trace(angle,high,strength)
 last=missed?(line===0&&height<.8?'W':0):shot.runs
 contactMade=!missed;caught=contactMade&&last==='W'
+if(!timeout||held)playStroke(length,backFoot);else stroke=null
 const feedback=missed?(timeout?(held?'Release sooner':'No swing detected'):gap>=3?'Out of reach':t<1?'Swung too early':'Swung too late'):caught?'Caught in the field':last===6?'Cleared the rope':last===4?'Through the gap':poor?'Wrong shot for length':gap===2?'Stretched for it':shot.d>25?'Stopped in the deep':'Fielded inside the ring'
 if(last==='W')wickets++;else runs+=last
 innings.push({player:striker,result:last,loft:high,point:shot?{x:shot.x,y:shot.y}:null})
 balls.push(last);board();state='result';hit=performance.now();dir=-aim*.85;contact=t
 if(contactMade){
+ impact=()=>{
  const hitSound=gap===2||quality<.65?'edge':perfect&&!poor?(balls.length%2?'willow1':'willow2'):'block'
  if(!sample(hitSound,perfect?1.12:.82,high?1.04:.96)){
   thump(perfect?570:290,perfect?.21:.13)
   noise(.095,perfect?2400:1150,perfect?.42:.25,.002)
+ }
  }
 }else noise(.18,560,.1,.055)
 ui(last==='W'?'WICKET':last===0?'DOT BALL':last===6?'SIX!':last===4?'FOUR!':'+'+last+' RUN'+(last===1?'':'S'),feedback,target&&runs>=target?'Target reached':wickets===2?'Two wickets down':balls.length===6?'Over complete':progress());beginReplay()}
@@ -1463,14 +1643,13 @@ function frame(now){requestAnimationFrame(frame);
  driftSky(now)
  if(bowling&&state!=='result'){bowling.tick(now);return}
  if(toss.open){show3D(C);return}if(introStart!==null){flyover(now);return}if(modal.open||mapDialog.open)return
-let live=state==='flight',q=state==='result'?(now-hit)/1000:0,t=live?(now-start-approachMs)/duration:-1
+let live=state==='flight',raw=state==='result'?(now-hit)/1000:0,q=replayClock(raw),t=live?(now-start-approachMs)/duration:-1
 man.position.x+=(guardX()-man.position.x)*.26
 if(state!=='result'){
  for(const f of fieldPlayers)if(f!==bowler)faceStriker(f)
  pacePose(live?(now-start-approachMs)/1000:-approachMs/1000,live)
 }
-const reach=Math.max(-.42,Math.min(.42,landing+crease*.23))
-if(state!=='result')battingPose(now,live?Math.min(1,Math.max(0,t*1.8)):0,0,reach)
+if(state!=='result')battingPose(now,live?Math.min(1,Math.max(0,t*1.8)):0,0)
 if(state==='ready')idleTap(now)
 if(live){
 pulseMeter(now);matchAudio(t)
@@ -1480,7 +1659,9 @@ if(t<0)bowlingHand(ball.position);else flight(t)
 track.className=Math.abs(t-1)<=windowSize?"active":""
 if(t>=(swipe?1.32:Math.min(1.31,1/spot)))resolve(1.32,true)}
 if(state==='result'){
-battingPose(now,1,Math.min(1,q*4),reach)
+if(impact&&raw>=SWING){impact();impact=null}
+if(stroke){const s=raw/SWING;battingPose(now,1,s<1?CONTACT*Math.max(.001,s):CONTACT+(1-CONTACT)*Math.min(1,(raw-SWING)/.52))}
+else battingPose(now,1,0)
 const highlight=broadcast&&(last===4||last===6||last==='W')&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const signalStart=replayLength+(highlight?1.65:0)
 const showSignal=(last===4||last===6||last==='W')&&!reduced?.matches
@@ -1497,6 +1678,7 @@ if(q>=replayLength){
  playReplay((from+phase*.34)*replayLength)
  highlightCamera(phase)
 }else playReplay(Math.max(0,q))
+if(dwelling()&&raw<SWING+DWELL)strokeCamera(raw);else el('shotName').hidden=true
 effects(now)
 show3D(replayCam)
 return}
@@ -1816,7 +1998,9 @@ function bowlReplay(o,outcome){
  last=result;shot=path;contactMade=!!path;caught=result==='W'&&reason.startsWith('Caught')
  specialOut=reason&&reason!=='Bowled'?reason:''
  landing=o.end;height=o.h;hit=performance.now();state='result'
- if(path)sample(high?'willow1':'willow2',.96)
+ const deep=o.depth>=7||o.depth<=0&&o.h>1
+ if(path||!reason||reason==='Bowled')playStroke(o.depth>=9?'Bouncer':o.depth>=4?'Good length':'Full',deep);else stroke=null
+ if(path)impact=()=>sample(high?'willow1':'willow2',.96)
  else if(!reason)sample('glove',.65)
  beginReplay()
  banner.textContent=reason?reason.toUpperCase()+'!':banner.textContent
@@ -2233,7 +2417,7 @@ function tick(now){
  if(phase==='run'&&Math.floor(t*10)>swings){swings++;sample('step1',.19)}
  if(phase==='flight'&&u>=1){finish();return}
  if(!drill){
-  battingPose(now,phase==='flight'?u:0,phase==='flight'?clamp((u-.82)*4):0,0)
+  battingPose(now,phase==='flight'?Math.min(1,u*1.6):0,0)
   for(const f of fieldPlayers)if(f!==bowler)faceStriker(f)
  }
  progress=phase==='aim'?0:phase==='run'?clamp(t/goal):1

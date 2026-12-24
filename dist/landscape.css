@@ -306,3 +306,6 @@ body.tossing > :not(canvas):not(#toss){visibility:hidden}
  #coverMenu{left:3%;width:44%;top:48%}
  #coverSound{margin-top:14px}
 }
+
+#shotName{position:fixed;left:50%;bottom:14%;transform:translateX(-50%);padding:9px 18px;background:#061c3c;color:#d9ff39;font-size:20px;font-style:italic;text-transform:uppercase;white-space:nowrap;z-index:21;pointer-events:none}
+#shotName[hidden]{display:none}

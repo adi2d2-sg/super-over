@@ -53,6 +53,13 @@ are still code-built.
 `tools/build_striker.py` makes the file from the CC0 Quaternius body. Its bones have no rest rotation
 and face -Z.
 
+### Shots
+
+`pickShot` in `dist/game.js` chooses the shot from the swipe direction, height, length and footwork.
+`shotPoses` holds its contact, mid-swing and finish, written for a right-hander and mirrored for a
+left-hander. `SWING` and `DWELL` set how long the camera stays on the batter before it follows the
+ball. Shots are presentation only: the score is settled before the swing is drawn.
+
 ## Budget
 
 Baseline device: Nothing Phone (3a) Lite, Dimensity 7300 Pro with a Mali-G615 MC2 GPU and a
