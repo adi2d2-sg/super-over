@@ -38,7 +38,7 @@ function wear(standIn,name){
 // and test. The body reads them each frame, bends its own elbows and knees to match, and adds the
 // hips and spine that the simple rig does not have. Bones are flat and unrotated at rest, so each
 // one is placed directly in the player's own space.
-const skinned=[]
+const skinned=[],GRIP_WRIST=new T.Vector3(.062,.080,.016)
 function embody(p,willow){skinned.push({p,willow});return p}
 function wearBody(entry){
  const {p}=entry,spec=models.striker
@@ -95,24 +95,18 @@ function poseBody({p,willow,bone,rest}){
  }
  // Hands close on the handle. Each shoulder slides a little towards a grip that is far away.
  for(const [side,s,grip] of [['_l',-1,GRIPS[0]],['_r',1,GRIPS[1]]]){
-  const at=V(0,grip,0).applyQuaternion(willow.quaternion).add(willow.position),blade=V(0,-1,0).applyQuaternion(willow.quaternion)
+  const at=V(s*GRIP_WRIST.x,grip+GRIP_WRIST.y,GRIP_WRIST.z).applyQuaternion(willow.quaternion).add(willow.position)
   const upper='upperarm'+side,lower='lowerarm'+side,hand='hand'+side
   put('clavicle'+side,follow('clavicle'+side,'spine_03'),chest)
   const shoulder=follow(upper,'clavicle'+side),a=rest[upper].distanceTo(rest[lower]),b=rest[lower].distanceTo(rest[hand])
   const far=at.clone().sub(shoulder),need=far.length()-(a+b)*.98
   shoulder.addScaledVector(far.clone().normalize(),Math.max(0,Math.min(.15,need)))
-  // The fist sits .075 past the wrist and .034 below it, with the thumb towards the blade.
-  const rest1=V(s,0,0),thumb=V(0,0,-1),pole=V(s*.75,-1,.25)
-  let q,wrist,elbow,reach=at.clone().sub(shoulder)
-  for(let i=0;i<3;i++){
-   q=turnTo(thumb,rest1,blade,reach)
-   wrist=at.clone().sub(V(s*.075,-.034,0).applyQuaternion(q))
-   elbow=bendTo(shoulder,wrist,a,b,pole);reach=wrist.clone().sub(elbow)
-  }
-  const back=V(0,0,1)
+  // The glove is modelled on the handle, so it turns with the bat and the arm reaches its wrist.
+  const wrist=at.clone(),pole=V(s*.9,-.5,.5),rest1=V(s,0,0),back=V(0,0,1)
+  const elbow=bendTo(shoulder,wrist,a,b,pole)
   put(upper,shoulder,turnTo(rest1,back,elbow.clone().sub(shoulder),pole))
   put(lower,elbow,turnTo(rest1,back,wrist.clone().sub(elbow),pole))
-  put(hand,wrist,q)
+  put(hand,wrist,willow.quaternion)
  }
  // The shirt number rides on the back.
  p.number.position.copy(bone.spine_03.position).add(V(0,-.03,.192).applyQuaternion(chest))
@@ -294,8 +288,9 @@ function player(x,z,c,bat=false,official=false){
  return p
 }
 // Solve the two arm segments in the batter's local coordinates.
-// Top and bottom hand, measured from the middle of the handle. The handle ends at .225.
-const GRIPS=[.158,.052]
+// Top and bottom hand along the handle, which runs from -.03 down to the
+// blade at -.33. They touch, close to the blade.
+const GRIPS=[-.115,-.215]
 function gripBat(){
  const down=new T.Vector3(0,-1,0)
  man.arms.forEach((arm,i)=>{
@@ -321,7 +316,7 @@ player(.24,3.5,yellow)
 let bat=group(man,.44,1.04,-.34)
 // The flat face points down the pitch, along the line of the swing.
 const willow=group(bat);willow.rotation.y=-Math.PI/2
-box(willow,navy,0,0,0,.055,.45,.055);box(willow,0xf5ca86,0,-.57,0,.184,.76,.09);box(willow,0xfc5120,0,-.45,.048,.17,.26,.01)
+box(willow,navy,0,-.185,0,.05,.31,.05);box(willow,0xf5ca86,0,-.64,0,.17,.62,.085);box(willow,0xfc5120,0,-.52,.045,.155,.22,.01)
 dress(willow,'bat')
 embody(man,bat)
 let striker,partner,reserve

@@ -47,9 +47,9 @@ setTimeout(()=>{
  }
  man.scale.x=1;man.rotation.set(0,0,0);man.position.set(0,0,0);bat.position.set(0,0,0);bat.rotation.set(0,0,0);willow.rotation.set(0,0,0)
  const blade=extent(willow),size=blade.getSize(new T.Vector3),centre=blade.getCenter(new T.Vector3)
- near(size.y,1.175,'Bat keeps the stand-in length')
- near(size.x,1.175*.3/4,'Bat keeps its own proportions')
- near(centre.y,-.3625,'Bat is centred on the stand-in')
+ near(size.y,.92,'Bat keeps the stand-in length')
+ near(size.x,.92*.3/4,'Bat keeps its own proportions')
+ near(centre.y,-.49,'Bat is centred on the stand-in')
  near(centre.x,0,'Bat ignores the offset inside the file')
 
  // Stumps use the box fit: the model takes the stand-in's exact height, width and depth.

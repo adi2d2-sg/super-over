@@ -24,7 +24,7 @@ setTimeout(()=>{
   battingPose(500,load,release,1);poseBody(skinned[0]);S.updateMatrixWorld(true)
   const where=[hand,foot,tall,load,release].join(' ')
   for(const [side,s,grip] of [['_l',-1,GRIPS[0]],['_r',1,GRIPS[1]]]){
-   const fist=bone['hand'+side].localToWorld(V(s*.075,-.034,0)),handle=bat.localToWorld(V(0,grip,0))
+   const fist=bone['hand'+side].localToWorld(V(-s*GRIP_WRIST.x,-GRIP_WRIST.y,-GRIP_WRIST.z)),handle=bat.localToWorld(V(0,grip,0))
    ok(fist.distanceTo(handle)<.05,'Hand off the bat '+fist.distanceTo(handle)+' at '+where)
    ok(Math.abs(bone['foot'+side].getWorldPosition(V()).y-rest['foot'+side].y)<.04,'Foot off the ground at '+where)
    const wrist=bone['lowerarm'+side].position.distanceTo(bone['hand'+side].position)

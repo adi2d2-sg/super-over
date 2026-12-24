@@ -20,6 +20,7 @@ BONES = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head'] + [
     b + s for s in ('_l', '_r') for b in ('clavicle', 'upperarm', 'lowerarm', 'hand', 'thigh', 'calf', 'foot', 'ball')]
 BLUE, TRIM, NAVY, SKIN, WHITE, STRAP, METAL, HAIR = (
     0x0862DD, 0x46DAFA, 0x102348, 0xB56843, 0xFFFAF0, 0xD9E5F5, 0x8598AE, 0x291F24)
+WRIST = (.062, .080, .016)  # Glove wrist from the middle of the fist; GRIP_WRIST in game.js matches.
 HEAD_SCALE = 1.24  # Larger than life, so the face reads next to the code-built players.
 
 
@@ -199,15 +200,15 @@ def main(path):
     p = smooth(p, t, np.where(cloth & (y > .7) & (arm < .3), .5, 0), 8)  # Soften the step from shirt to trousers.
     keep = ~np.any(((x > wrist) | (y < .075))[t], axis=1); t = t[keep]  # Gloves and shoes replace hands and feet.
     detail = np.where(head > .5, 5., np.where(foot, 2., 1.))
-    p, t, w = reduce(p, t, w, 3000, detail)
+    p, t, w = reduce(p, t, w, 2700, detail)
     m = p[t].mean(1); hw = (w[:, col['Head']] + w[:, col['neck_01']])[t].mean(1)
-    colour = np.where(hw > .5, SKIN, np.where(np.abs(m[:, 0]) > sleeve, SKIN, BLUE))
+    colour = np.where((m[:, 1] > 1.53) & (np.abs(m[:, 0]) < np.interp(m[:, 1], [1.53, 1.58], [.075, .14])), SKIN, np.where(np.abs(m[:, 0]) > sleeve, SKIN, BLUE))
     colour = np.where((hw > .5) & (m[:, 1] > 1.7) & (m[:, 2] > .02), HAIR, colour)
 
     def big(q):  # Enlarge the head about its joint.
         q = np.array(q, float); return rest['Head'] + (q - rest['Head']) * HEAD_SCALE
     up = np.clip((p[:, 1] - 1.56) / .06, 0, 1).reshape(-1, 1) * (w[:, [col['Head']]] + w[:, [col['neck_01']]])
-    p = p + (big(p) - p) * up
+    body = p.copy(); p = p + (big(p) - p) * up
     b.add(p, t, w, colour)
 
     H = lambda s: (big(s[0]), s[1])
@@ -235,30 +236,35 @@ def main(path):
         for bone, v in mix.items(): k[:, col[bone]] = v
         b.add(q, f, k, colour)
     ring = lambda c, rx, rz, n=14: [(c[0] + rx * np.cos(k), c[1], c[2] + rz * np.sin(k)) for k in np.arange(n) * 2 * np.pi / n]
-    band(ring((0, 1.488, .036), .098, .086), ring((0, 1.525, .034), .074, .070), TRIM, {'spine_03': .6, 'neck_01': .4})
+    def girth(sel, pad):
+        q = body[sel]; lo, hi = q.min(0), q.max(0); return (lo + hi) / 2, (hi - lo) / 2 + pad
+    mid, size = girth((np.abs(body[:, 1] - 1.53) < .025) & (np.abs(body[:, 0]) < .10), .004)
+    band(ring((0, 1.500, mid[2]), size[0] + .012, size[2] + .010), ring((0, 1.553, mid[2] + .004), size[0] - .004, size[2] - .002), TRIM, {'spine_03': .5, 'neck_01': .5})
     waist = p[(np.abs(p[:, 1] - .95) < .04) & (np.abs(p[:, 0]) < .3)]; lo, hi = waist.min(0), waist.max(0); mid = (lo + hi) / 2
     size = (hi - lo) / 2 + .006
     band(ring((0, .930, mid[2]), size[0], size[2], 18), ring((0, .970, mid[2]), size[0], size[2], 18), NAVY, {'pelvis': 1})
     for side, name in ((-1, '_l'), (1, '_r')):
-        at = lambda px, r: [(side * px, 1.452 + r * np.cos(k), .066 + r * np.sin(k)) for k in np.arange(12) * 2 * np.pi / 12]
-        band(at(sleeve - .016, .073), at(sleeve + .014, .071), TRIM, {'upperarm' + name: 1})
+        mid, size = girth(np.abs(body[:, 0] - side * sleeve) < .03, .006)
+        at = lambda px: [(side * px, mid[1] + size[1] * np.cos(k), mid[2] + size[2] * np.sin(k)) for k in np.arange(12) * 2 * np.pi / 12]
+        band(at(sleeve - .024), at(sleeve + .026), TRIM, {'upperarm' + name: 1})
 
         # Batting pad: a curved shell strapped to the shin, with a knee roll.
         leg, cx = 'calf' + name, side * .114
-        def shell(y0, y1, r0, r1, thick, span=1.15, n=9):
-            rows = []
-            for h, r in ((y0, r0), (y1, r1)):
-                a = np.linspace(-span, span, n)
-                rows.append([(cx + (r + thick) * np.sin(k), h, .04 - (r + thick) * np.cos(k)) for k in a] +
-                            [(cx + r * np.sin(k), h, .04 - r * np.cos(k)) for k in a[::-1]])
-            q, f = loft(rows); return centred(q, f, q.mean(0))
-        b.rigid(shell(.085, .455, .088, .100, .030), WHITE, leg)
-        b.rigid(shell(.590, .690, .108, .096, .024, .95), WHITE, leg)
-        for h in (.478, .522, .566): b.rigid(ellipsoid((cx, h, -.076), (.100, .026, .040), 9, 5), WHITE, leg)
-        for k in (-.62, -.2, .2, .62):
-            b.rigid(tube((cx + .119 * np.sin(k), .10, .04 - .119 * np.cos(k)), (cx + .131 * np.sin(k), .448, .04 - .131 * np.cos(k)), .0085, n=5), STRAP, leg)
-        b.rigid(shell(.625, .650, .1245, .1225, .004, .5, 5), NAVY, leg)
-        for h in (.17, .40): b.rigid(tube((cx, h - .016, .045), (cx, h + .016, .045), .094, n=10), STRAP, leg)
+        def shell(rows, thick, n=9):  # rows: height, radius, half-angle
+            out = []
+            for h, r, span in rows:
+                k = np.linspace(-span, span, n)
+                out.append([(cx + (r + thick) * np.sin(i), h, .045 - (r + thick) * np.cos(i)) for i in k] +
+                           [(cx + r * np.sin(i), h, .045 - r * np.cos(i)) for i in k[::-1]])
+            q, f = loft(out); return centred(q, f, q.mean(0))
+        b.rigid(shell([(.070, .100, 1.0), (.10, .094, 1.2), (.30, .098, 1.3), (.462, .106, 1.25)], .028), WHITE, leg)
+        for h in (.482, .518, .554):  # Three knee rolls
+            b.rigid(shell([(h - .017, .108, 1.2), (h - .009, .108, 1.24), (h + .009, .108, 1.24), (h + .017, .108, 1.2)], .036), WHITE, leg)
+        b.rigid(shell([(.574, .110, 1.2), (.66, .110, 1.15), (.715, .108, .98), (.750, .105, .68), (.768, .102, .30)], .026), WHITE, leg)
+        for k in (-.95, -.57, -.19, .19, .57, .95):  # Seams between the canes
+            b.rigid(tube((cx + .1235 * np.sin(k), .095, .045 - .1235 * np.cos(k)), (cx + .1345 * np.sin(k), .458, .045 - .1345 * np.cos(k)), .0045, n=4), METAL, leg)
+        b.rigid(shell([(.690, .1335, .34), (.706, .1330, .34)], .004, 5), NAVY, leg)
+        for h in (.16, .36, .60): b.rigid(tube((cx, h - .015, .045), (cx, h + .015, .045), .098, n=10), STRAP, leg)
 
         # Shoe: upper, toe cap and sole
         b.rigid(ellipsoid((cx, .062, .035), (.058, .068, .078), 9, 6), WHITE, 'foot' + name)
@@ -267,19 +273,26 @@ def main(path):
         sole = [[(cx + s * wd, h, z) for s, z, wd in ((-1, .115, .036), (-1, -.03, .058), (-1, -.14, .046), (0, -.185, 0), (1, -.14, .046), (1, -.03, .058), (1, .115, .036))] for h in (-.012, .016)]
         b.rigid(centred(*loft(sole), (cx, 0, -.02)), NAVY, 'foot' + name)
 
-        # Glove closed on a handle. The handle runs along Z, .075 past the wrist and .034 below it.
-        hand, wx, wy, wz = 'hand' + name, side * .706, 1.456, .065
-        X = lambda dx, dy, dz: (wx + side * dx, wy + dy, wz + dz)
-        b.rigid(tube(X(-.075, 0, 0), X(.012, .002, 0), .050, .043, 9), WHITE, hand)
-        b.rigid(tube(X(-.048, 0, 0), X(-.030, 0, 0), .0515, n=9), TRIM, hand)
-        b.rigid(ellipsoid(X(.045, .010, 0), (.050, .024, .050), 9, 6), WHITE, hand)
+        # Glove, modelled around an upright bat: Y runs up the handle and -X is the bat's face.
+        # The palms face each other across the handle, the fingers close on the batter's side, the
+        # thumbs and the V they form line up on the outside, and the wrists come in from above.
+        hand = 'hand' + name; origin = rest[hand] - np.array([side * WRIST[0], WRIST[1], WRIST[2]])
+        X = lambda dx, dy, dz: origin + np.array([side * dx, dy, dz])
+        around = lambda r, deg, h: X(r * np.cos(np.radians(deg)), h, r * np.sin(np.radians(deg)))
+        b.rigid(ellipsoid(X(.050, .022, -.002), (.024, .056, .044), 9, 7), WHITE, hand)
         for i in range(4):
-            z = -.036 + i * .024
-            b.rigid(tube(X(.076, .012, z), X(.116, -.014, z), .0135, n=6), STRAP, hand)
-            b.rigid(tube(X(.116, -.014, z), X(.104, -.060, z), .0130, n=6), WHITE, hand)
-            b.rigid(tube(X(.104, -.060, z), X(.066, -.068, z), .0120, n=6), WHITE, hand)
-        b.rigid(tube(X(.030, -.004, -.040), X(.052, -.050, -.050), .0150, n=6), WHITE, hand)
-        b.rigid(tube(X(.052, -.050, -.050), X(.088, -.066, -.046), .0135, n=6), WHITE, hand)
+            h = .034 - i * .0225
+            path = [around(.053, 25, h + .006), around(.050, 80, h), around(.047, 135, h - .003), around(.043, 190, h - .003)]
+            for j, (u, v) in enumerate(zip(path, path[1:])): b.rigid(tube(u, v, .0135 - j * .0006, n=5), STRAP if j == 0 else WHITE, hand)
+            b.rigid(ellipsoid(around(.064, 8, h + .006), (.012, .0095, .018), 5, 4), WHITE, hand)
+        thumb = [X(.050, .040, -.034), X(.026, .012, -.050), X(-.006, -.020, -.047)]
+        b.rigid(tube(thumb[0], thumb[1], .0175, n=7), WHITE, hand); b.rigid(tube(thumb[1], thumb[2], .0165, .013, n=7), WHITE, hand)
+        b.rigid(ellipsoid(X(.012, -.004, -.060), (.016, .022, .009), 7, 5), STRAP, hand)
+        b.rigid(ellipsoid(X(*WRIST), (.036, .036, .036), 8, 6), WHITE, hand)
+        # The cuff turns with the forearm, so the wrist can bend.
+        F = lambda dx: rest[hand] - np.array([side * dx, 0, 0])
+        b.rigid(tube(F(.095), F(-.004), .049, .039, 9), WHITE, 'lowerarm' + name)
+        b.rigid(tube(F(.072), F(.052), .0495, .048, 9), TRIM, 'lowerarm' + name)
 
     # ---------- write ----------
     P, C, W = np.array(b.p, np.float32), np.array(b.c, np.float32), np.array(b.w)
