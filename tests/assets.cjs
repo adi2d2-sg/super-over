@@ -34,19 +34,19 @@ global.fetch=url=>{
 }
 eval(require('fs').readFileSync('game.js','utf8')+`
 const ok=require('assert')
-ok(!bat.userData.model,'Models must not block start-up')
+ok(!willow.userData.model,'Models must not block start-up')
 setTimeout(()=>{
  const near=(a,b,message)=>ok(Math.abs(a-b)<1e-4,message+' '+a+' vs '+b)
  const extent=o=>{S.updateMatrixWorld(true);return new T.Box3().setFromObject(o.userData.model)}
  ok.equal(requests.filter(u=>u==='assets/kit.glb').length,1,'One download per file')
 
  // Bat: every blade is dressed, the boxes stop drawing, and the model fills the same space.
- for(const blade of [bat,...runners.map(r=>r.blade)]){
+ for(const blade of [willow,...runners.map(r=>r.blade.children[0])]){
   ok(blade.userData.model,'Bat model attached')
   ok(blade.children.filter(o=>o.isMesh).every(o=>!o.material.visible),'Code-built bat hidden')
  }
- man.scale.x=1;man.rotation.set(0,0,0);man.position.set(0,0,0);bat.position.set(0,0,0);bat.rotation.set(0,0,0)
- const blade=extent(bat),size=blade.getSize(new T.Vector3),centre=blade.getCenter(new T.Vector3)
+ man.scale.x=1;man.rotation.set(0,0,0);man.position.set(0,0,0);bat.position.set(0,0,0);bat.rotation.set(0,0,0);willow.rotation.set(0,0,0)
+ const blade=extent(willow),size=blade.getSize(new T.Vector3),centre=blade.getCenter(new T.Vector3)
  near(size.y,1.175,'Bat keeps the stand-in length')
  near(size.x,1.175*.3/4,'Bat keeps its own proportions')
  near(centre.y,-.3625,'Bat is centred on the stand-in')

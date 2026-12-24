@@ -9,6 +9,7 @@ bat.glb | Low Poly Cricket Model Pack: bat | NRG Studios (nrgs) | https://nrgs.i
 stump.glb | Low Poly Cricket Model Pack: stump | NRG Studios (nrgs) | https://nrgs.itch.io/lp-cricket-model-pack | CC0 1.0 | Pack texture stump_2, scaled to 256 px
 bails.glb | Low Poly Cricket Model Pack: bail | NRG Studios (nrgs) | https://nrgs.itch.io/lp-cricket-model-pack | CC0 1.0 | Two bails placed end to end, texture scaled to 256 px
 ball.glb | Low Poly Cricket Model Pack: red ball | NRG Studios (nrgs) | https://nrgs.itch.io/lp-cricket-model-pack | CC0 1.0 | Mirrored half added to complete the sphere, textures scaled to 256 px
+striker.glb | Universal Base Characters (Standard): Superhero Male | Quaternius | https://quaternius.com/packs/universalbasecharacters.html | CC0 1.0 | Body smoothed into clothing and reduced, skeleton simplified; helmet, pads, gloves, shoes and trim made for this game by tools/build_striker.py
 
 three-addons.js in the parent folder contains GLTFLoader and SkeletonUtils from Three.js r160,
 Copyright 2010-2023 Three.js Authors, MIT licence.

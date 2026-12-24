@@ -2,5 +2,6 @@
   "bat": {"file": "bat.glb", "fit": "box"},
   "stump": {"file": "stump.glb", "fit": "box"},
   "bail": {"file": "bails.glb", "fit": "box"},
-  "ball": {"file": "ball.glb"}
+  "ball": {"file": "ball.glb"},
+  "striker": {"file": "striker.glb"}
 }

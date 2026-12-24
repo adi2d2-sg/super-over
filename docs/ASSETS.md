@@ -42,6 +42,17 @@ An empty manifest costs one small request. `three-addons.js` (the glTF loader, a
 compressed) is downloaded only when the manifest lists something. A missing or broken file
 leaves the code-built piece on screen.
 
+## Skinned striker
+
+`striker` in the manifest is a rigged body rather than a prop. `poseBody` in `dist/game.js` reads
+the code-built striker's joints every frame, plants the feet, closes both hands on the bat and adds
+hip and spine movement. The code-built striker still runs underneath, so timing, replays and scoring
+are unchanged. Remove the manifest line to return to it. The runners, bowler, fielders and umpire
+are still code-built.
+
+`tools/build_striker.py` makes the file from the CC0 Quaternius body. Its bones have no rest rotation
+and face -Z.
+
 ## Budget
 
 Baseline device: Nothing Phone (3a) Lite, Dimensity 7300 Pro with a Mali-G615 MC2 GPU and a

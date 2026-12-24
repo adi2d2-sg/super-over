@@ -34,6 +34,94 @@ function wear(standIn,name){
  if(standIn.isMesh)skin.scale.set(1/standIn.scale.x,1/standIn.scale.y,1/standIn.scale.z)
  pivot.add(copy);skin.add(pivot);standIn.add(skin);standIn.userData.model=skin
 }
+// A skinned batter follows the code-built one. The code-built joints still run every pose, replay
+// and test. The body reads them each frame, bends its own elbows and knees to match, and adds the
+// hips and spine that the simple rig does not have. Bones are flat and unrotated at rest, so each
+// one is placed directly in the player's own space.
+const skinned=[]
+function embody(p,willow){skinned.push({p,willow});return p}
+function wearBody(entry){
+ const {p}=entry,spec=models.striker
+ if(entry.bone||!spec)return
+ const copy=T.SkeletonUtils.clone(spec.scene),rest={},bone={}
+ let mesh;copy.traverse(o=>{if(o.isSkinnedMesh)mesh=o})
+ if(!mesh)return
+ for(const b of mesh.skeleton.bones){bone[b.name]=b;rest[b.name]=b.position.clone()}
+ mesh.frustumCulled=false
+ mesh.geometry=mesh.geometry.clone()
+ mesh.material=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.82})
+ for(const joint of [p,p.head,...p.arms,...p.arms.map(a=>a.fore),p.frontLeg,p.backLeg,p.frontLeg.knee,p.backLeg.knee])
+  for(const o of joint.children)if(o.isMesh&&o.material===kitMat)o.visible=false
+ p.add(copy);Object.assign(entry,{bone,rest,mesh})
+ if(career.kit)applyKit()
+}
+const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
+// Rotation that takes one direction and its bend direction to another pair.
+function turnTo(from,fromBend,to,toBend){
+ const frame=(a,b)=>{const x=a.clone().normalize(),z=x.clone().cross(b).normalize();return new T.Matrix4().makeBasis(x,z.clone().cross(x),z)}
+ return new T.Quaternion().setFromRotationMatrix(frame(to,toBend).multiply(frame(from,fromBend).transpose()))
+}
+// Two-bone reach. Returns the middle joint, stopping just short of a locked limb.
+function bendTo(root,target,upper,lower,pole){
+ const axis=target.clone().sub(root),d=Math.max(.05,Math.min(axis.length(),(upper+lower)*.995));axis.normalize()
+ target.copy(root).addScaledVector(axis,d)
+ const along=(upper*upper-lower*lower+d*d)/(2*d),side=pole.clone().addScaledVector(axis,-pole.dot(axis)).normalize()
+ return root.clone().addScaledVector(axis,along).addScaledVector(side,Math.sqrt(Math.max(0,upper*upper-along*along)))
+}
+function poseBody({p,willow,bone,rest}){
+ const {load=0,release=0}=p.swing||{},euler=(x,y,z)=>new T.Quaternion().setFromEuler(new T.Euler(x,y,z,'YXZ'))
+ const put=(name,at,q)=>{bone[name].position.copy(at);bone[name].quaternion.copy(q)}
+ const follow=(name,parent)=>bone[parent].position.clone().add(rest[name].clone().sub(rest[parent]).applyQuaternion(bone[parent].quaternion))
+ // Crouch over the bat, then stand tall and open up through the shot.
+ const crouch=1-.6*release,lean=.5*crouch,open=.35*release-.14*load*(1-release)
+ p.updateMatrixWorld(true)
+ put('pelvis',V(0,rest.pelvis.y-.075*crouch,rest.pelvis.z+.10*crouch),euler(-lean*.45,open*.4,0))
+ ;['spine_01','spine_02','spine_03'].forEach((name,i)=>put(name,follow(name,i?'spine_0'+i:'pelvis'),euler(-lean*(.6+.2*i),open*(.6+.2*i),0)))
+ const chest=bone.spine_03.quaternion,look=p.head.quaternion
+ put('neck_01',follow('neck_01','spine_03'),chest.clone().slerp(look,.5))
+ put('Head',follow('Head','neck_01'),look)
+ // Feet stay planted where the code-built feet are, level with the ground.
+ for(const [side,s,leg] of [['_l',-1,p.frontLeg],['_r',1,p.backLeg]]){
+  const hip=follow('thigh'+side,'pelvis'),foot=p.worldToLocal(leg.knee.localToWorld(V(0,-.41,0)))
+  foot.x*=1.25
+  const ground=p.localToWorld(foot.clone());ground.y=rest['foot'+side].y+.012;p.worldToLocal(ground)
+  const level=p.quaternion.clone().invert().multiply(euler(0,new T.Euler().setFromQuaternion(p.quaternion,'YXZ').y,0))
+  if(p.scale.x<0)level.set(level.x,-level.y,-level.z,level.w)
+  const pole=V(s*.28,0,-1),calf='calf'+side,shin=rest[calf].y-rest['foot'+side].y,thigh=rest['thigh'+side].y-rest[calf].y
+  const knee=bendTo(hip,ground,thigh,shin,pole),down=V(0,-1,0),front=V(0,0,-1)
+  put('thigh'+side,hip,turnTo(down,front,knee.clone().sub(hip),pole))
+  put(calf,knee,turnTo(rest['foot'+side].clone().sub(rest[calf]),front,ground.clone().sub(knee),pole))
+  put('foot'+side,ground,level.multiply(euler(0,-s*.12,0)));put('ball'+side,follow('ball'+side,'foot'+side),bone['foot'+side].quaternion)
+ }
+ // Hands close on the handle. Each shoulder slides a little towards a grip that is far away.
+ for(const [side,s,grip] of [['_l',-1,GRIPS[0]],['_r',1,GRIPS[1]]]){
+  const at=V(0,grip,0).applyQuaternion(willow.quaternion).add(willow.position),blade=V(0,-1,0).applyQuaternion(willow.quaternion)
+  const upper='upperarm'+side,lower='lowerarm'+side,hand='hand'+side
+  put('clavicle'+side,follow('clavicle'+side,'spine_03'),chest)
+  const shoulder=follow(upper,'clavicle'+side),a=rest[upper].distanceTo(rest[lower]),b=rest[lower].distanceTo(rest[hand])
+  const far=at.clone().sub(shoulder),need=far.length()-(a+b)*.98
+  shoulder.addScaledVector(far.clone().normalize(),Math.max(0,Math.min(.15,need)))
+  // The fist sits .075 past the wrist and .034 below it, with the thumb towards the blade.
+  const rest1=V(s,0,0),thumb=V(0,0,-1),pole=V(s*.75,-1,.25)
+  let q,wrist,elbow,reach=at.clone().sub(shoulder)
+  for(let i=0;i<3;i++){
+   q=turnTo(thumb,rest1,blade,reach)
+   wrist=at.clone().sub(V(s*.075,-.034,0).applyQuaternion(q))
+   elbow=bendTo(shoulder,wrist,a,b,pole);reach=wrist.clone().sub(elbow)
+  }
+  const back=V(0,0,1)
+  put(upper,shoulder,turnTo(rest1,back,elbow.clone().sub(shoulder),pole))
+  put(lower,elbow,turnTo(rest1,back,wrist.clone().sub(elbow),pole))
+  put(hand,wrist,q)
+ }
+ // The shirt number rides on the back.
+ p.number.position.copy(bone.spine_03.position).add(V(0,-.03,.192).applyQuaternion(chest))
+ p.number.quaternion.copy(chest)
+}
+function show3D(camera){
+ for(const entry of skinned)if(entry.bone&&entry.p.visible)poseBody(entry)
+ R.render(S,camera)
+}
 function loadModels(){
  if(typeof fetch!=='function')return
  const get=url=>fetch(url).then(r=>{if(!r.ok)throw Error(url);return r})
@@ -52,6 +140,7 @@ function loadModels(){
      if(!scene)return
      models[name]={...spec,scene}
      for(const [standIn,wanted] of dressed)if(wanted===name)wear(standIn,name)
+     if(name==='striker')skinned.forEach(wearBody)
     }).catch(()=>{})
    }
   })
@@ -205,10 +294,12 @@ function player(x,z,c,bat=false,official=false){
  return p
 }
 // Solve the two arm segments in the batter's local coordinates.
+// Top and bottom hand, measured from the middle of the handle. The handle ends at .225.
+const GRIPS=[.158,.052]
 function gripBat(){
  const down=new T.Vector3(0,-1,0)
  man.arms.forEach((arm,i)=>{
-  const hand=new T.Vector3(0,i?-.056:.063,0).applyQuaternion(bat.quaternion).add(bat.position)
+  const hand=new T.Vector3(0,GRIPS[i],0).applyQuaternion(bat.quaternion).add(bat.position)
   const axis=hand.sub(arm.position),distance=axis.length()
   axis.normalize()
   const pole=new T.Vector3(i?1:-1,-1,0)
@@ -228,8 +319,11 @@ player(0,0,yellow);player(0,0,yellow)
 for(let x of [-1,1])for(let [a,b] of [[4,4],[17,-3],[23,-9]])player(x*a,b,yellow).rotation.y=Math.PI
 player(.24,3.5,yellow)
 let bat=group(man,.44,1.04,-.34)
-box(bat,navy,0,0,0,.055,.45,.055);box(bat,0xf5ca86,0,-.57,0,.184,.76,.09);box(bat,0xfc5120,0,-.45,.048,.17,.26,.01)
-dress(bat,'bat')
+// The flat face points down the pitch, along the line of the swing.
+const willow=group(bat);willow.rotation.y=-Math.PI/2
+box(willow,navy,0,0,0,.055,.45,.055);box(willow,0xf5ca86,0,-.57,0,.184,.76,.09);box(willow,0xfc5120,0,-.45,.048,.17,.26,.01)
+dress(willow,'bat')
+embody(man,bat)
 let striker,partner,reserve
 function batter(name,number,left=Math.random()<.5){
  return {name,number,hand:left?1:-1}
@@ -255,6 +349,7 @@ function setLineup(){
 function guardX(){return -.36*rigSide()-crease*.23}
 function battingPose(now,load,release,reach){
  const side=rigSide()
+ man.swing={load,release}
  const turn=-1.29+.47*release+side*aim*.08
  man.rotation.order='YXZ'
  man.rotation.set(-.075,side*turn,0,'YXZ')
@@ -316,7 +411,7 @@ function flyover(now){
   el('headline').textContent=grounds[currentVenue]
   el('subline').textContent='Opening delivery   •   Over '+round
  }
- tvCam.updateProjectionMatrix();R.render(S,tvCam)
+ tvCam.updateProjectionMatrix();show3D(tvCam)
 }
 el('intro').onclick=exitOpening
 el('tv').onclick=()=>{
@@ -1001,7 +1096,7 @@ const trailDots=Array.from({length:18},(_,i)=>{
 const runners=[-1,1].map(side=>{
  const p=player(side*.72,0,blue,true)
  p.visible=false
- const blade=dress(bat.clone(),'bat');p.add(blade);blade.position.set(.35,.95,-.25);blade.rotation.x=.9
+ const blade=bat.clone();dress(blade.children[0],'bat');p.add(blade);blade.position.set(.35,.95,-.25);blade.rotation.x=.9
  p.arms[1].rotation.x=.55;p.blade=blade
  return p
 })
@@ -1090,7 +1185,7 @@ function officialCut(t){
  replayCam.position.set(-1.29,1.48,-19.34-.29*t)
  replayCam.lookAt(-.87,1.38,-22.6)
  replayCam.updateProjectionMatrix()
- R.render(S,replayCam)
+ show3D(replayCam)
 }
 // Follow replay time so a skip never leaves scheduled running sounds behind.
 let runStep=-1,fieldImpact=false
@@ -1372,7 +1467,7 @@ function frame(now){requestAnimationFrame(frame);
  if(hub.open||cover.open)return
  driftSky(now)
  if(bowling&&state!=='result'){bowling.tick(now);return}
- if(toss.open){R.render(S,C);return}if(introStart!==null){flyover(now);return}if(modal.open||mapDialog.open)return
+ if(toss.open){show3D(C);return}if(introStart!==null){flyover(now);return}if(modal.open||mapDialog.open)return
 let live=state==='flight',q=state==='result'?(now-hit)/1000:0,t=live?(now-start-approachMs)/duration:-1
 man.position.x+=(guardX()-man.position.x)*.26
 if(state!=='result'){
@@ -1408,11 +1503,11 @@ if(q>=replayLength){
  highlightCamera(phase)
 }else playReplay(Math.max(0,q))
 effects(now)
-R.render(S,replayCam)
+show3D(replayCam)
 return}
 const lean=backFoot?1:-1
 man.position.z+=((lean*.13)-man.position.z)*.22
-effects(now);R.render(S,C)}
+effects(now);show3D(C)}
 const cover=el('cover')
 const themeToggle=el('themeToggle'),openingTrack=el('openingTrack')
 function syncCoverSound(){
@@ -2165,7 +2260,7 @@ function tick(now){
  trail.forEach((o,i)=>{o.visible=moving&&u>(i+1)*.013;if(o.visible)o.position.copy(position(u-(i+1)*.013))})
  if(phase==='review'&&drill&&shot.hit)wickets3D.forEach((w,i)=>w.rotation.x=clamp((elapsed-156/shot.speed)*5)*(1.3+i*.09))
 
- R.render(S,C)
+ show3D(C)
 }
 
 function destroy(){
