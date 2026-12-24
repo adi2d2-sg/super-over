@@ -16,6 +16,7 @@ Run `python3 -m http.server 8000 --directory dist` from the repository root and 
 
 - `dist/game.js` contains gameplay, rendering, and input handling.
 - The HTML and CSS files in `dist/` define the interface.
+- Optional 3D models live in `dist/assets/`. See [docs/ASSETS.md](docs/ASSETS.md) for the manifest format, budget and credits.
 - See `dist/audio/credits.txt` for audio credits. Check rights before redistributing music or other media.
 - `tests/` contains standalone Node.js tests with simulated browser and rendering objects.
 

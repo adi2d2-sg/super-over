@@ -1,0 +1,73 @@
+# 3D models
+
+Super Over builds every player, prop and stand in code. Models are optional replacements for
+those code-built pieces. The code-built piece stays in the scene as the animated stand-in, so
+poses, replays, scoring and tests behave the same with or without a model.
+
+## Adding a model
+
+1. Export the model as binary glTF (`.glb`) with textures embedded and place it in `dist/assets/`.
+2. Add an entry to `dist/assets/manifest.json`.
+3. Add a line to `dist/assets/credits.txt`.
+4. Serve `dist/` locally and check the prop in both camera views and for a left-handed batter.
+
+```json
+{
+  "bat":   {"file": "cricket.glb", "node": "Bat"},
+  "stump": {"file": "cricket.glb", "node": "Stump"},
+  "ball":  {"file": "ball.glb", "rotation": [0, 1.57, 0], "scale": 1.05, "position": [0, 0, 0]}
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `file` | File name inside `dist/assets/`. Several entries can share one file. It downloads once. |
+| `node` | Optional. Name of one object inside the file. Omit to use the whole scene. |
+| `rotation` | Optional. Radians around x, y, z, applied before fitting. Use it to stand the model the same way up as the stand-in. |
+| `scale` | Optional. Multiplier on the automatic fit. |
+| `position` | Optional. Offset in game units after centring. |
+
+The model is scaled so its longest side equals the longest side of the stand-in, then centred on
+it. One game unit is about one metre, but props such as the ball are drawn larger than life for
+readability, so the stand-in decides the size.
+
+Slots available now: `bat`, `stump`, `bail`, `ball`. A slot is created in `dist/game.js` with
+`dress(standIn, 'name')`.
+
+An empty manifest costs one small request. `three-addons.js` (the glTF loader, about 15 kB
+compressed) is downloaded only when the manifest lists something. A missing or broken file
+leaves the code-built piece on screen.
+
+## Budget
+
+Baseline device: Nothing Phone (3a) Lite, Dimensity 7300 Pro with a Mali-G615 MC2 GPU and a
+1080 x 2392 display. The renderer already caps pixel ratio at 1.6.
+
+Release 42 measured in a portrait viewport draws about 140 calls and 272,000 triangles per
+frame. Roughly 250,000 of those are the instanced crowd, which is a single call. A code-built
+striker is about 4,400 triangles across ten meshes. The limits below keep models close to that
+baseline. Confirm them on the phone, in portrait, under floodlights with a full field.
+
+| Item | Limit |
+|---|---|
+| Triangles added by all models in view | 60,000 |
+| Draw calls per frame | 150, no higher than today |
+| Striker, bowler | 8,000 triangles, two draw calls each |
+| Fielders, runners, officials | 3,000 triangles, one draw call each |
+| Prop (bat, ball, stump) | 1,500 triangles each |
+| Texture | 1024 x 1024, one per model, embedded |
+| All models together | 4 MB download |
+
+Fifteen characters share the field: striker, two runners, eleven fielders and an umpire.
+
+## Look
+
+The game is flat-shaded with solid vertex colours. Prefer low-poly models with flat or palette
+colouring. Avoid photographic textures, and keep faces generic.
+
+## Rebuilding the loader
+
+`dist/three-addons.js` is built from the Three.js release that matches `dist/three.min.js`
+(r160) by `tools/build-three-addons.sh`. It is committed, so playing and testing need no build
+step. r160 is the last Three.js release with a non-module build. Moving past it means loading
+Three.js as an ES module.

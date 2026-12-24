@@ -1,0 +1,11 @@
+Super Over 3D model credits
+
+One entry per file in this folder. Add the entry in the same change that adds the file.
+Only CC0 or CC BY material belongs here. CC BY entries must keep the author and link.
+
+File | Title | Author | Source URL | Licence | Changes made
+-----|-------|--------|------------|---------|-------------
+(no models yet)
+
+three-addons.js in the parent folder contains GLTFLoader and SkeletonUtils from Three.js r160,
+Copyright 2010-2023 Three.js Authors, MIT licence.

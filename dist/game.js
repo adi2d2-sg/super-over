@@ -3,6 +3,57 @@ document.body.append(R.domElement)
 function group(p,x=0,y=0,z=0){let g=new T.Group;p.add(g);g.position.set(x,y,z);return g}
 const cube=new T.BoxGeometry,orb=new T.SphereGeometry(1,16,12),white=0xfffaf0,navy=0x102348,blue=0x0862dd,yellow=0xffb410,skin=0xae613d
 function box(p,c,x,y,z,w,h,d,geo=cube){let o=new T.Mesh(geo,new T.MeshStandardMaterial({color:c,roughness:.85}));o.scale.set(w,h,d);p.add(o);o.position.set(x,y,z);return o}
+// Optional glTF models. Every code-built prop stays in the scene as the animated stand-in, so
+// poses, replays and collisions are unchanged. A model listed in assets/manifest.json is attached
+// to its stand-in, sized and centred to match it, and the stand-in's own meshes stop drawing.
+// With no manifest entry, no loader or a failed download, the code-built prop remains on screen.
+const models={},dressed=[]
+function dress(standIn,name){dressed.push([standIn,name]);if(models[name])wear(standIn,name);return standIn}
+function wear(standIn,name){
+ if(standIn.userData.model)return
+ const spec=models[name],space=new T.Box3,shape=new T.Box3
+ // Measure the stand-in in its own unscaled frame.
+ for(const o of standIn.isMesh?[standIn]:standIn.children.filter(o=>o.isMesh)){
+  o.geometry.computeBoundingBox()
+  const b=o.geometry.boundingBox.clone()
+  if(o===standIn)b.min.multiply(o.scale),b.max.multiply(o.scale)
+  else{o.updateMatrix();b.applyMatrix4(o.matrix)}
+  space.union(b);o.material.visible=false
+ }
+ const copy=spec.scene.clone(),pivot=new T.Group,skin=new T.Group
+ copy.position.set(0,0,0);copy.rotation.set(...(spec.rotation||[0,0,0]));copy.updateMatrixWorld(true)
+ shape.setFromObject(copy)
+ const size=space.getSize(new T.Vector3),from=shape.getSize(new T.Vector3)
+ const fit=(spec.scale||1)*Math.max(size.x,size.y,size.z)/(Math.max(from.x,from.y,from.z)||1)
+ pivot.scale.setScalar(fit)
+ pivot.position.copy(space.getCenter(new T.Vector3)).addScaledVector(shape.getCenter(new T.Vector3),-fit).add(new T.Vector3(...(spec.position||[0,0,0])))
+ // A scaled stand-in mesh would stretch its child, so cancel that scale first.
+ if(standIn.isMesh)skin.scale.set(1/standIn.scale.x,1/standIn.scale.y,1/standIn.scale.z)
+ pivot.add(copy);skin.add(pivot);standIn.add(skin);standIn.userData.model=skin
+}
+function loadModels(){
+ if(typeof fetch!=='function')return
+ const get=url=>fetch(url).then(r=>{if(!r.ok)throw Error(url);return r})
+ get('assets/manifest.json').then(r=>r.json()).then(list=>{
+  const names=Object.keys(list)
+  if(!names.length)return
+  // The loader is only downloaded when there is something to load.
+  const addons=T.GLTFLoader?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='three-addons.js?v=160';s.onload=ok;s.onerror=no;document.head.append(s)})
+  return addons.then(()=>{
+   const loader=new T.GLTFLoader,files={}
+   for(const name of names){
+    const spec=list[name]
+    files[spec.file]??=get('assets/'+spec.file).then(r=>r.arrayBuffer()).then(data=>new Promise((ok,no)=>loader.parse(data,'assets/',ok,no)))
+    files[spec.file].then(gltf=>{
+     const scene=spec.node?gltf.scene.getObjectByName(spec.node):gltf.scene
+     if(!scene)return
+     models[name]={...spec,scene}
+     for(const [standIn,wanted] of dressed)if(wanted===name)wear(standIn,name)
+    }).catch(()=>{})
+   }
+  })
+ }).catch(()=>{})
+}
 S.add(new T.HemisphereLight(0xfffffe,0xb7c3df,1.85));let sun=new T.DirectionalLight(0xffefd0,2);sun.position.set(-5,9,4);S.add(sun)
 S.fog=new T.FogExp2(0xc9eaff,.009)
 for(let j=-12;j<=12;j++)box(S,j%2?0x529c40:0x60ac49,j*5,-.08,0,5,.15,125)
@@ -11,8 +62,8 @@ const wickets3D=[]
 for(let z of [0,-20]){
  for(let a of [-1,1])box(S,white,a*1.35,.015,z,.045,.01,2.9)
  for(let a of [-1,1])box(S,white,0,.018,z+a*.65,3.2,.01,.045)
- for(let x of [-.13,0,.13]){const post=box(S,0xeee1bc,x,.39,z+(z?-.65:.65),.04,.78,.04);if(!z)wickets3D.push(post)}
- const bail=box(S,yellow,0,.79,z+(z?-.65:.65),.32,.04,.04);if(!z)wickets3D.push(bail)}
+ for(let x of [-.13,0,.13]){const post=dress(box(S,0xeee1bc,x,.39,z+(z?-.65:.65),.04,.78,.04),'stump');if(!z)wickets3D.push(post)}
+ const bail=dress(box(S,yellow,0,.79,z+(z?-.65:.65),.32,.04,.04),'bail');if(!z)wickets3D.push(bail)}
 function label(str,bg,fg,w,h,size=68){let a=document.createElement('canvas');a.width=512;a.height=128;let k=a.getContext('2d');k.fillStyle=bg;k.fillRect(0,0,512,128);k.fillStyle=fg;k.font='italic 1000 '+size+'px Arial';k.textAlign='center';k.fillText(str,256,64+size*.35);let tex=new T.CanvasTexture(a);tex.colorSpace=T.SRGBColorSpace;return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}))}
 let ads=[label('SUPER OVER','#13274a','#fff',9,1.25),label('SIX!','#d5ff35','#122648',9,1.25,96)]
 let crowd=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),22000),n=0
@@ -175,6 +226,7 @@ for(let x of [-1,1])for(let [a,b] of [[4,4],[17,-3],[23,-9]])player(x*a,b,yellow
 player(.24,3.5,yellow)
 let bat=group(man,.44,1.04,-.34)
 box(bat,navy,0,0,0,.055,.45,.055);box(bat,0xf5ca86,0,-.57,0,.184,.76,.09);box(bat,0xfc5120,0,-.45,.048,.17,.26,.01)
+dress(bat,'bat')
 let striker,partner,reserve
 function batter(name,number,left=Math.random()<.5){
  return {name,number,hand:left?1:-1}
@@ -216,7 +268,7 @@ function battingPose(now,load,release,reach){
  bat.position.set(.025-.10*release,1.033+.105*load+.15*release,-.316-side*.21*reach*load)
  gripBat()
 }
-let ball=box(S,0xe01330,0,0,0,.105,.105,.105,orb);ball.visible=false
+let ball=dress(box(S,0xe01330,0,0,0,.105,.105,.105,orb),'ball');ball.visible=false
 const el=id=>document.getElementById(id),action=el('action'),modal=el('modal'),track=el('track')
 let broadcast=true,introStart=null,slowCut=false
 try{broadcast=localStorage.getItem('superOverView')!=='arcade'}catch{}
@@ -560,7 +612,9 @@ const launch=new T.Vector3(1,2,-20)
 function bowlingHand(target){
  return bowler.arms[1].fore.localToWorld(target.set(0,-.31,-.06))
 }
-function pacePose(seconds,active){
+// One run-up and delivery action for both innings. direction mirrors the approach side;
+// lean carries the bowling-arm mirror into the sideways tilt.
+function runUp(seconds,active,approachMs,direction,lean){
  const clamp=v=>Math.max(0,Math.min(1,v))
  const ramp=(a,b)=>{const t=clamp((seconds-a)/(b-a));return t*t*(3-2*t)}
  const approach=clamp(1+seconds*1000/approachMs)
@@ -569,22 +623,23 @@ function pacePose(seconds,active){
  const follow=ramp(0,.23)-recover
  const step=Math.sin((seconds+approachMs/1000)*15.8)
  const run=(active?1:0)*(1-gather)
- const p=bowler,right=p.arms[0],left=p.arms[1]
- p.position.set(2.5-1.25*approach+.32*follow,.19*bound+.045*run*step*step,-26+6*approach)
+ const p=bowler,guideArm=p.arms[0],deliveryArm=p.arms[1]
+ p.position.set(direction*(2.5-1.25*approach+.32*follow),.19*bound+.045*run*step*step,-26+6*approach)
  p.rotation.x=-.08*run+.1*bound-.29*follow
- p.rotation.z=.09*bound-.12*follow
+ p.rotation.z=lean*(.09*bound-.12*follow)
  faceStriker(p)
  const legLift=gather-plant
  p.frontLeg.rotation.x=.73*run*step+1.06*legLift+.27*(plant-recover)
  p.backLeg.rotation.x=-.73*run*step-.48*legLift-.87*follow
  p.frontLeg.knee.rotation.x=-.65*run*Math.max(0,-step)-.74*legLift
  p.backLeg.knee.rotation.x=-.65*run*Math.max(0,step)-.88*follow
- right.rotation.x=.18-.62*run*step+2.52*(gather-plant)-.62*follow
- right.fore.rotation.x=.13+.84*run+.5*follow
- left.rotation.x=.18+.62*run*step-1.36*gather-2.06*plant-2.25*ramp(0,.24)-.6131853*recover
- left.rotation.z=.09+.22*legLift-.46*follow
- left.fore.rotation.x=.1*(1-gather)+.82*run+.46*follow+.1*recover
+ guideArm.rotation.x=.18-.62*run*step+2.52*(gather-plant)-.62*follow
+ guideArm.fore.rotation.x=.13+.84*run+.5*follow
+ deliveryArm.rotation.x=.18+.62*run*step-1.36*gather-2.06*plant-2.25*ramp(0,.24)-.6131853*recover
+ deliveryArm.rotation.z=.09+.22*legLift-.46*follow
+ deliveryArm.fore.rotation.x=.1*(1-gather)+.82*run+.46*follow+.1*recover
 }
+function pacePose(seconds,active){runUp(seconds,active,approachMs,1,1)}
 function prepareRelease(){
  man.position.x=guardX();man.position.z=backFoot?.13:-.13
  pacePose(0,true)
@@ -943,7 +998,7 @@ const trailDots=Array.from({length:18},(_,i)=>{
 const runners=[-1,1].map(side=>{
  const p=player(side*.72,0,blue,true)
  p.visible=false
- const blade=bat.clone();p.add(blade);blade.position.set(.35,.95,-.25);blade.rotation.x=.9
+ const blade=dress(bat.clone(),'bat');p.add(blade);blade.position.set(.35,.95,-.25);blade.rotation.x=.9
  p.arms[1].rotation.x=.55;p.blade=blade
  return p
 })
@@ -1686,31 +1741,7 @@ const launch=new T.Vector3(1,2,-20)
 function bowlingHand(target){
  return bowler.arms[1].fore.localToWorld(target.set(0,-.31,-.06))
 }
-function pacePose(seconds,active){
- const clamp=v=>Math.max(0,Math.min(1,v))
- const ramp=(a,b)=>{const t=clamp((seconds-a)/(b-a));return t*t*(3-2*t)}
- const approach=clamp(1+seconds*1000/approachMs)
- const gather=ramp(-.45,-.19),plant=ramp(-.21,0),recover=ramp(.22,.68)
- const bound=Math.sin(PI*clamp((seconds+.37)/.31))
- const follow=ramp(0,.23)-recover
- const step=Math.sin((seconds+approachMs/1000)*15.8)
- const run=(active?1:0)*(1-gather)
- const p=bowler,guideArm=p.arms[0],deliveryArm=p.arms[1]
- p.position.set(direction*(2.5-1.25*approach+.32*follow),.19*bound+.045*run*step*step,-26+6*approach)
- p.rotation.x=-.08*run+.1*bound-.29*follow
- p.rotation.z=p.scale.x*(.09*bound-.12*follow)
- faceStriker(p)
- const legLift=gather-plant
- p.frontLeg.rotation.x=.73*run*step+1.06*legLift+.27*(plant-recover)
- p.backLeg.rotation.x=-.73*run*step-.48*legLift-.87*follow
- p.frontLeg.knee.rotation.x=-.65*run*Math.max(0,-step)-.74*legLift
- p.backLeg.knee.rotation.x=-.65*run*Math.max(0,step)-.88*follow
- guideArm.rotation.x=.18-.62*run*step+2.52*(gather-plant)-.62*follow
- guideArm.fore.rotation.x=.13+.84*run+.5*follow
- deliveryArm.rotation.x=.18+.62*run*step-1.36*gather-2.06*plant-2.25*ramp(0,.24)-.6131853*recover
- deliveryArm.rotation.z=.09+.22*legLift-.46*follow
- deliveryArm.fore.rotation.x=.1*(1-gather)+.82*run+.46*follow+.1*recover
-}
+function pacePose(seconds,active){runUp(seconds,active,approachMs,direction,bowler.scale.x)}
 
 const marks=[0xddff39,0xff5341].map(color=>{
  const m=new T.Mesh(new T.RingGeometry(.32,.43,48),new T.MeshBasicMaterial({color,side:T.DoubleSide}))
@@ -2249,3 +2280,4 @@ function driftSky(now){
 }
 chooseGround()
 if(career.kit)applyKit()
+loadModels()
