@@ -6,7 +6,7 @@ A single-player, six-ball cricket game for desktop and touch devices. Choose a f
 
 [Read the design document](docs/DESIGN.md) · [Illustrated PDF](docs/Super-Over-Design.pdf)
 
-The release 42 record explains match rules, input, timing, scoring and presentation. It also traces major decisions to source commits and separates shipped features from experiments.
+The release 42 record explains match rules, input, timing, scoring and presentation. Chapters 22 and 23 cover unreleased 3D models and shot animation, and [docs/SHOTS.md](docs/SHOTS.md) maps swipes to shots. It also traces major decisions to source commits and separates shipped features from experiments.
 
 ## Play locally
 
@@ -18,6 +18,7 @@ Run `python3 -m http.server 8000 --directory dist` from the repository root and 
 - The HTML and CSS files in `dist/` define the interface.
 - Optional 3D models live in `dist/assets/`. See [docs/ASSETS.md](docs/ASSETS.md) for the manifest format, budget and credits.
 - See `dist/audio/credits.txt` for audio credits. Check rights before redistributing music or other media.
+- `docs/Super-Over-Design.pdf` is built from `docs/DESIGN.md` by `tools/build_design_pdf.py`. Edit the Markdown, then rebuild.
 - `tests/` contains standalone Node.js tests with simulated browser and rendering objects.
 
 Run the tests in Bash with Node.js installed.

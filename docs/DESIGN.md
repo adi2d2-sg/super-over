@@ -4,7 +4,9 @@
 
 [Play the game](https://one-over-cricket-7k39.adithya-2569.chatgpt.site/) · [Download the illustrated PDF](Super-Over-Design.pdf) · [Source at review](https://github.com/adi2d2-sg/super-over/tree/cf00c8934b18ef4a8ef3c4c36fcd32ed24ec9963)
 
-![The Super Over opening poster](../dist/cover.png)
+> This copy also records unreleased work on the `striker-spike` branch: 3D models, a skinned striker and shot animation. Chapters 22 and 23 cover it. Everything else describes release 42, which is still the published game.
+
+![The Super Over opening poster](../dist/cover.webp)
 
 ## 01 · What the player should feel
 
@@ -24,7 +26,7 @@ A parent started Super Over to make a cricket game for his son. The first playab
 
 ### Reading this record
 
-The baseline is the published game at source commit `bf2bfcf`, followed by repository setup at `cf00c89`. The following chapters describe that behavior unless marked **prototype**, **superseded**, **deferred** or **recommendation**. Numeric settings are game tuning values. Real-world measurements and official tournament compliance require separate evidence.
+The baseline is the published game at source commit `bf2bfcf`, followed by repository setup at `cf00c89`. The following chapters describe that behavior unless marked **unreleased**, **prototype**, **superseded**, **deferred** or **recommendation**. Numeric settings are game tuning values. Real-world measurements and official tournament compliance require separate evidence.
 
 > Design history comes from the project conversations and Git changes. The running rules come from the source. Where a motivation is inferred, the text explains the trade-off. No player research metrics are assumed.
 
@@ -99,6 +101,8 @@ Five crease positions move the guard in 0.23-unit steps. The visible line call r
 ### Shot selection
 
 Classic offers three primary directions. The expanded field map gives finer angular control. Swipe supports a full circle of shot directions. The drag vector chooses the angle, the strongest recorded gesture speed contributes power, and the Grounded or Lofted choice controls elevation. An idle bat tap, backlift, ball shadow and moving indicator supply separate visual cues.
+
+**Unreleased.** The same swipe also selects a named shot animation. See chapter 23.
 
 > References · batter, changeEnds, rigSide, setLineup, battingPose, prepare, stance, begin and trackSwipe in dist/game.js.
 
@@ -303,11 +307,11 @@ The visual direction shifted from realistic concept images to recognizable low-p
 
 ### What happens after contact
 
-A replay shows the chosen path, fielder effort, catch or running. A dot starts with about 1.3 seconds of replay, a four 2.1 seconds and a six 2.55 seconds. Broadcast can add a 1.65-second highlight for a boundary or wicket. An umpire cut can add 1.35 seconds. The official signals the outcome. The player can skip rather than watch every cut.
+A replay shows the chosen path, fielder effort, catch or running. A dot starts with about 1.3 seconds of replay, a four 2.1 seconds and a six 2.55 seconds. Broadcast can add a 1.65-second highlight for a boundary or wicket. An umpire cut can add 1.35 seconds. The official signals the outcome. The player can skip rather than watch every cut. **Unreleased:** a hit now holds the camera on the batter before this replay starts. See chapter 23.
 
 The result is already known when the replay starts. Store poses, play the presentation and restore the actors exactly once on exit. The same completion logic handles natural playback and a skip. Reduced motion suppresses additional highlights and official cuts. A victory adds confetti.
 
-> A real bowler’s delivery and external character assets were discussed as references. The checked-in match builds players and poses in code. No dependency on a downloaded athlete model or motion-capture library is required.
+> A real bowler’s delivery and external character assets were discussed as references. Release 42 builds players and poses in code. The unreleased branch adds an optional striker model and still poses it in code. No motion-capture library is required.
 
 ## 14 · Audio and commentary
 
@@ -352,7 +356,7 @@ Jersey colors unlock at 100 and 250 XP. Badge checks include a first win, ten co
 | mix.* | Four audio levels |
 | captainPreset | Manually saved field positions |
 
-No account is needed for the public game. Progress belongs to the browser and origin. Clearing site data, using private browsing or moving to another device can leave a player without their record. There is no server leaderboard or cloud save. A private GitHub login controls access to the source only.
+No account is needed for the public game. Progress belongs to the browser and origin. Clearing site data, using private browsing or moving to another device can leave a player without their record. There is no server leaderboard or cloud save. Access to the GitHub source is separate from the game.
 
 ## 16 · Architecture and ownership
 
@@ -363,7 +367,9 @@ The browser game is a static HTML, CSS and JavaScript application with a bundled
 | dist/index.html | Scene container, cover, toss, match HUD, dialogs, form controls and bowling panel |
 | dist/game.js | Player rigs, camera, input, game state, trajectories, audio, AI, match results and progression |
 | dist/landscape.css and dist/match.css | Responsive positioning, menus, touch targets, meter, guide and reduced-motion behavior |
-| dist/three.min.js, cover.png and audio/ | Rendering dependency, poster and local sound assets |
+| dist/three.min.js, cover.png and audio/ | Rendering dependency, poster and local sound assets. **Unreleased:** the poster is now cover.webp. |
+| dist/assets/ and dist/three-addons.js | **Unreleased.** Optional 3D models, their manifest and credits, and the glTF loader |
+| tools/ | **Unreleased.** Scripts that rebuild the models, loader, swipe map and this PDF. Playing and testing never run them. |
 | tests/*.cjs | Node regression harnesses with simulated browser surfaces, clock and rendering |
 | .openai/hosting.json | Existing Sites identity and static directory. Treat this as deployment configuration. |
 
@@ -377,7 +383,7 @@ The browser game is a static HTML, CSS and JavaScript application with a bundled
 
 ### Distribution
 
-The public game is hosted by Codex Sites. The private repository is an independent copy of the web project and its history. GitHub pushes do not automatically publish the game. Keep the deployed version and matching commit in release notes. Use the README for local serving and test commands.
+The public game is hosted by Codex Sites. The GitHub repository is an independent copy of the web project and its history. It was publicly visible on 24 December 2026. GitHub pushes do not automatically publish the game. Keep the deployed version and matching commit in release notes. Use the README for local serving and test commands.
 
 ## 17 · Worked over and acceptance criteria
 
@@ -416,6 +422,10 @@ Automated coverage exercises the game logic with mocked browser and rendering in
 | tests/results.cjs | Replay paths, restoration, umpire signals, match completion and result effects |
 | tests/toss.cjs | Toss caller, coin and order combinations, tie handling |
 | tests/music.cjs | Opening sound, field cues, mixer, ending and mute behavior |
+| tests/assets.cjs | **Unreleased.** Model fitting, shared downloads and the fallback when a file is missing |
+| tests/striker.cjs | **Unreleased.** Every shot for both hands: grip, feet, limb lengths, bat-to-ball contact, swipe side and kit color |
+
+tests/full.cjs uses random outcomes and fails in roughly 1 to 2 runs in 100. The published source did the same before the model work began. Rerun it before treating a single failure as a regression.
 
 ### Physical checks still required
 
@@ -424,6 +434,7 @@ Automated coverage exercises the game logic with mocked browser and rendering in
 3. **Desktop without touch.** Verify Classic in both roles. Complete a chase by keyboard and a bowling drill by mouse. Check focus, fullscreen, the lesson switcher and the expanded map.
 4. **Gesture stress.** Test a quick flick, a continuous stroke from Bowl, late lift, downward reversal, tap with no movement and tab interruption. Repeat muted and after the first audio unlock. Record which acknowledgment appears.
 5. **Presentation.** Check left- and right-handed batters, both bowling arms and the keeper. Compare watching, skipping immediately and skipping during slow motion. Try reduced motion and storage disabled.
+6. **Models and shots (unreleased).** Play a full match on the baseline phone, a Nothing Phone (3a) Lite, in portrait under floodlights. Watch frame rate, heat and the length of the hold after each hit. Repeat with a left-hander.
 
 **Recommended playtest questions.** Could you identify a second gap? Did you know what changed when you swiped the ball instead of the field? Could you explain the last no-ball? Capture device, browser, mode, speed, RPM, outcome and expected outcome with a short screen recording where appropriate.
 
@@ -437,6 +448,7 @@ Automated coverage exercises the game logic with mocked browser and rendering in
 | Android TV 0.1 | Separate offline batting fork. Android TV 8+, WebView, WebGL and hardware acceleration. APK and source exist outside the web repository. No Play Store release or confirmed hardware acceptance. |
 | Pitch and review | Pitch-condition effects and DRS explicitly deferred. A timed appeal is already live. |
 | Larger scope | Multiplayer, synchronized accounts, server careers and licensed athlete assets have no committed release plan. |
+| Models and shot animation | **Unreleased**, on the striker-spike branch. Tested in a desktop browser at phone size, not yet on a phone. |
 
 ### Android TV control record
 
@@ -449,6 +461,8 @@ The prototype maps A or OK to start, swing, skip and replay. A left stick can ai
 3. Decide whether Slower ball should suggest a speed or keep the last slider value. A recommendation can preserve explicit player control.
 4. Compare the two Indian English styles on actual phones. Decide how to mix speech with the crowd before integrating a selected pack.
 5. Validate artwork and audio distribution rights, review applicable playing conditions and test a paired controller before any store launch.
+6. Decide whether a slow swipe should lose more power. The slowest swipe still has 0.78 power, so a player cannot reliably block or drop the ball for a single. This changes game balance, so test it on its own.
+7. Decide whether the skinned look extends to the runners, bowler, fielders and umpire. Convert the runners first, because the striker currently changes style when the batters run.
 
 > These items record design questions and possible experiments. None changes the current game or constitutes a release commitment.
 
@@ -473,6 +487,9 @@ Use these short Git IDs with git show to inspect the change behind a decision. R
 | 59e5b7a · 84457d3 · 0b1eb04 | Smooth the meter colors, collapse setup and bring Seam Lab into the match. |
 | a3f52a1 · 0757940 | Keep the voice integration experiment in history while excluding it from release 42. |
 | bf2bfcf · cf00c89 | Select defaults by touch capability, teach all five modes and document the independent GitHub copy. |
+| df53ded · cc5a33f | **Unreleased.** Load optional models with a code-built fallback. Use CC0 bat, ball, stumps and bails. |
+| f3f295e · 607f536 | **Unreleased.** Drive a skinned striker from code. Correct the grip, bat length and pads from reference photos. |
+| b4b8f8c · d6a80cc | **Unreleased.** Play a shot chosen from the swipe, hold the camera on it, and name it while swiping. |
 
 > Update this record with the next gameplay release. Give each changed rule a reason, one observable example and a regression check. Keep prototype results separate from shipped behavior.
 
@@ -481,3 +498,69 @@ Use these short Git IDs with git show to inspect the change behind a decision. R
 ![Two field presets and a graph of speed against release duration](playtest-reference.png)
 
 The field plots show the presets for a right-handed batter. The game mirrors them for a left-hander. Each curve holds RPM constant while speed changes. Use them to distinguish a control issue from an expected change in difficulty.
+
+## 22 · Unreleased: 3D models and the skinned striker
+
+The game was asked to grow from code-built figures into one that uses free 3D models. Free cricket animations barely exist, while the game already had cricket motion written in code. **Decision.** Keep the code that poses the players and change only the bodies.
+
+### How a model joins the game
+
+- The code-built piece stays in the scene as an invisible stand-in. Poses, replays, scoring and tests read the stand-in, so they behave the same with or without a model.
+- dist/assets/manifest.json lists the models. The loader is downloaded only when something is listed. A missing or broken file leaves the code-built piece on screen.
+- Models are fitted to the stand-in. Stumps and bails keep a chunky outline because real proportions looked thin from the bowler’s end.
+
+| Piece | Source and changes |
+| --- | --- |
+| Bat, ball, stumps, bails | Low Poly Cricket Model Pack by NRG Studios, CC0. The ball ships as one half and is mirrored. |
+| Striker | Universal Base Characters by Quaternius, CC0. The body is smoothed into clothing and reduced. Helmet, pads, gloves and shoes are made by tools/build_striker.py. |
+| Stadium | Still built in code. The free stadium found was too heavy for a phone. |
+
+### Posing the striker
+
+Hips, spine, elbows and knees are solved every frame. Both hands close on the handle, the feet stay planted and a left-hander is a true mirror image. Reference photos corrected three things. The hands sit together near the blade with the V’s down the outside of the bat, the forearms come in from above, and the bat is 0.92 units long instead of about 1.2.
+
+### Budget
+
+The baseline phone is a Nothing Phone (3a) Lite. The striker is 7,856 triangles against a limit of 8,000. The full table is in docs/ASSETS.md and still needs confirming on the phone.
+
+### Rejected or on hold
+
+- Models that resemble real players. An uploader’s license does not cover the player’s likeness.
+- An avatar labelled free with credit that appears to come from Ready Player Me, whose avatars were reportedly non-commercial.
+- A cricketer pack marked NoAI. It needs the creator’s permission before an AI assistant works on it.
+- Mixamo as a base. Its raw files may not be redistributed, which conflicts with a shared repository.
+
+> Example · Remove the striker line from the manifest and reload. The code-built striker returns and the match plays the same. Regression check · tests/assets.cjs and tests/striker.cjs.
+
+## 23 · Unreleased: shots from the swipe
+
+In release 42 every hit used one swing and only the ball’s direction changed. A swipe through cover and a swipe to square leg looked the same. The branch has 21 shot animations under 37 names.
+
+### Choosing the shot
+
+Direction comes first, measured from a swipe straight back to the bowler and mirrored for a left-hander. Length, footwork and the Grounded or Lofted choice then pick the version. Swipe speed separates a dab from a late cut. The hint under the button names the shot during the drag, for example Cover drive · Release in green. The complete table is in docs/SHOTS.md, generated from the game’s own code.
+
+| Situation | Examples |
+| --- | --- |
+| Full, front foot, grounded | Straight, off, on, cover and square drives, flick, sweep, paddle sweep, reverse sweep |
+| Full, front foot, lofted | Inside-out drive, slog sweep, switch hit, ramp, reverse scoop. Helicopter shot against a yorker |
+| Bouncer, back foot | Square cut, late cut, upper cut, pull, hook, short-arm jab, back-foot punch |
+| Slow swipe | Late dab, or a forward or back-foot defence when a straight grounded shot scores nothing |
+
+### Holding on the batter
+
+The player asked to see the shot before the camera follows the ball. The downswing takes 0.14 s and the camera then stays on the batter for 0.95 s while the replay clock runs at 40% speed. This adds about 0.7 s to each hit and the skip still works. A miss plays the swing without the close-up.
+
+### What does not change
+
+**The score is settled before the swing is drawn.** Timing windows, power, trajectories and fielding are those of release 42. A helicopter shot scores the same as any lofted hit with that direction, power and timing. AI batters use the same shots.
+
+> Example · Bowl or face a bouncer on the back foot and swipe square to leg. Grounded plays a pull. Lofted plays a hook. Regression check · tests/striker.cjs plays every shot for both hands and confirms the bat meets the ball.
+
+### Swipe map
+
+![Swipe directions and the shots they play for a right-handed batter](swipe-to-shot-map.png)
+
+### Shot poses
+
+![Each shot animation just after contact](shot-poses.jpg)
