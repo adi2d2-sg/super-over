@@ -55,7 +55,7 @@ and face -Z.
 
 ### Shots
 
-`pickShot` in `dist/game.js` chooses the shot from the swipe direction, height, length and footwork.
+The full swipe map is in [SHOTS.md](SHOTS.md). `pickShot` in `dist/game.js` chooses the shot from the swipe direction, height, length and footwork.
 `shotPoses` holds its contact, mid-swing and finish, written for a right-hander and mirrored for a
 left-hander. `SWING` and `DWELL` set how long the camera stays on the batter before it follows the
 ball. Shots are presentation only: the score is settled before the swing is drawn.

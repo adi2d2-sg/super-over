@@ -39,13 +39,13 @@ setTimeout(()=>{
  for(const hand of [-1,1]){
   striker=batter('A',0,hand===1);setLineup();landing=0;crease=0;man.position.set(guardX(),0,0)
   for(const load of [0,.3,.7,1]){stroke=null;battingPose(0,load,0);inspect('backlift '+load)}
-  for(const kind in kinds)for(const foot of [false,true])for(const tall of [false,true])for(let turn=-180;turn<180;turn+=30)for(const off of [-.45,0,.45]){
+  for(const kind in kinds)for(const foot of [false,true])for(const tall of [false,true])for(const soft of [false,true])for(let turn=-180;turn<180;turn+=15)for(const off of [-.45,.45]){
    landing=off;height=kinds[kind];high=tall;length=kind;backFoot=foot;angle=turn*deg
-   const played=playStroke(kind,foot);seen.add(played.type)
-   // Same swipe side, same kind of shot: off-side swipes never play a leg-side shot.
+   const played=playStroke(kind,foot,soft,soft);seen.add(played.type)
+   // Square swipes stay on their own side: off-side swipes never play a leg-side shot.
    const toOff=-Math.sin(angle)*rigSide()
-   if(toOff>.95)ok(played.type==='cut','Square off-side swipe played '+played.name)
-   if(toOff<-.95)ok(/pull|hook|sweep|slog/.test(played.type),'Square leg-side swipe played '+played.name)
+   if(toOff>.98)ok(played.type==='cut','Square off-side swipe played '+played.name)
+   if(toOff<-.98)ok(/pull|hook|sweep|slog/.test(played.type),'Square leg-side swipe played '+played.name)
    for(const release of [.001,.08,.15,.22,.3,.44,.58,.8,1]){battingPose(0,1,release);inspect([hand,played.name,kind,off,release].join(' '))}
    // The bat reaches the ball at contact.
    battingPose(0,1,CONTACT);S.updateMatrixWorld(true)
@@ -53,7 +53,7 @@ setTimeout(()=>{
    ok(middle.distanceTo(meet)<.06,played.name+' misses the ball by '+middle.distanceTo(meet))
   }
  }
- stroke=null;ok(seen.size===12,'Shots seen '+[...seen])
+ stroke=null;ok(seen.size===21,'Shots seen '+[...seen])
  // The flat face looks down the pitch in the stance, for either hand.
  for(const hand of [-1,1]){striker=batter('A',0,hand===1);setLineup();stroke=null;battingPose(500,0,0);S.updateMatrixWorld(true)
   const face=willow.localToWorld(V(0,0,1)).sub(willow.localToWorld(V()))

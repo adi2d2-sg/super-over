@@ -356,7 +356,8 @@ function guardX(){return -.36*rigSide()-crease*.23}
 // Poses are written for a right-hander in pitch space: x to the off side, y up, -z to the bowler,
 // measured from the batter's guard. A left-hander is the mirror image. Every shot shares one
 // backlift, then has its own contact, mid-swing and finish. Scoring never reads any of this.
-const SWING=.14,DWELL=.95,DWELL_PACE=.4,CONTACT=.3
+// A swipe below about a quarter of a pixel per millisecond counts as soft.
+const SOFT=.9,SWING=.14,DWELL=.95,DWELL_PACE=.4,CONTACT=.3
 let stroke=null
 const vec=(x,y,z)=>new T.Vector3(x,y,z),unit=(x,y,z)=>vec(x,y,z).normalize(),deg=PI/180
 // Bat turned so its toe points one way and its face the other.
@@ -382,29 +383,41 @@ const BOWLER=[.1,1.35,-6]
 const guardFoot=[.02,82,-.25],anchorFoot=[.02,88,.25]
 const backlift=back=>pose([.2,1.1,.2],straightBat(0,-128),-1.38,.4,[-.02,.07,back?.1:-.04],
  back?[.02,75,-.16]:[.05,70,-.36],back?[.05,88,.34]:anchorFoot,BOWLER)
-function pickShot(a,loft,kind,back){
- // Angle from the bowler: positive to the off side, for either hand.
- const o=Math.atan2(Math.sin(-a*rigSide()),Math.cos(a)),d=o/deg,short=kind==='Bouncer',full=kind==='Full'||kind==='Yorker'
+// Swipe to shot. docs/SHOTS.md is written from this function by tools/shot_map.cjs.
+// soft is a slow swipe; blocked means a soft shot that earned nothing.
+function pickShot(a,loft,kind,back,soft=false,blocked=false){
+ // Degrees from the bowler: positive to the off side, negative to leg, for either hand.
+ const o=Math.atan2(Math.sin(-a*rigSide()),Math.cos(a)),d=Math.round(o/deg*10)/10
+ const short=kind==='Bouncer',full=(kind==='Full'||kind==='Yorker')&&!back,behind=Math.abs(d)>=150
  let type,name
- if(d>=115){
-  if(loft&&short)type='upperCut',name='Upper cut'
-  else type='lateCut',name='Late cut'
+ if(blocked&&!loft&&d<62&&d>=-42)type=back?'backDefence':'defence',name=back?'Back-foot defence':'Forward defence'
+ else if(d>=100&&full&&!(behind&&!loft))type=behind?'reverseScoop':'reverse',name=behind?'Reverse scoop':loft?'Switch hit':'Reverse sweep'
+ else if(d>=115){
+  if(loft)type=short?'upperCut':'reverseScoop',name=short?'Upper cut':'Reverse scoop'
+  else type=soft?'dab':'lateCut',name=soft?'Late dab':'Late cut'
  }else if(d>=62)type='cut',name=back||short?'Square cut':'Square drive'
- else if(d>=-42){
+ else if(kind==='Yorker'&&loft&&!back&&d<14&&d>=-72)type='helicopter',name='Helicopter shot'
+ else if(d>=(back?-30:-42)){
   type=back?'punch':'drive'
   name=d>38?'Cover drive':d>14?'Off drive':d>-14?'Straight drive':'On drive'
   if(back)name=d>14?'Back-foot punch':'Back-foot drive'
- }else if(d>=-125){
+  else if(loft&&d>38)type='insideOut',name='Inside-out drive'
+ }else if(back&&d>=-62)type='jab',name='Short-arm jab'
+ else if(d>=-125){
   if(short&&(loft||d<-95))type='hook',name='Hook shot'
   else if(back||short)type='pull',name='Pull shot'
   else if(full&&d<-72)type=loft?'slog':'sweep',name=loft?'Slog sweep':'Sweep'
   else if(d>=-80)type='flick',name='Flick'
   else type='pull',name='Pull shot'
  }else if(loft)type=short?'hook':'ramp',name=short?'Hook shot':'Ramp shot'
+ else if(full&&!behind)type='paddle',name='Paddle sweep'
  else type='glance',name='Leg glance'
- if(loft&&['drive','punch','cut','flick','pull'].includes(type))name='Lofted '+name.toLowerCase()
+ if(loft&&['drive','punch','cut','flick','pull','jab'].includes(type))name='Lofted '+name[0].toLowerCase()+name.slice(1)
  return {type,name,o,loft,back}
 }
+// The bat turned over in the hands and swung from leg to off.
+const reverseBat=(a,rise,roll=0)=>{const c=Math.cos(rise*deg)
+ return batTurn(vec(Math.sin(a*deg)*c,Math.sin(rise*deg),-Math.cos(a*deg)*c),vec(Math.cos(a*deg),roll,Math.sin(a*deg)))}
 // Contact, mid-swing and finish for one shot. ball is where bat should meet it.
 function shotPoses({type,o,loft},ball){
  const sin=Math.sin(o),cos=Math.cos(o),x=ball.x,along=(k,y,z=0)=>[.16+sin*k,y,z-cos*k]
@@ -457,6 +470,50 @@ function shotPoses({type,o,loft},ball){
   c=pose(meet(hit,ball),hit,-.75,.5,[.04,.26,-.08],front,back,eye,.6)
   m=pose([.1,1.02,-.48],batTurn(unit(.1,.55,-.83),unit(0,.83,.55)),-.7,.36,[.04,.24,-.08],front,back,[-1,2,3],.6)
   f=pose([.04,1.2,-.38],batTurn(unit(0,.95,-.3),unit(0,.3,.95)),-.72,.22,[.03,.2,-.08],front,back,[-2,2.4,4],.6)
+ }else if(type==='defence'||type==='backDefence'){
+  // Bat angled down in front of the pad, and no follow-through.
+  const on=type==='defence',front=on?stepOut:[.05,68,-.08],back=on?anchorFoot:[.12,85,.34],mid=on?-.24:.12
+  const hit=straightBat(0,-16),at=meet(hit,ball)
+  c=pose(at,hit,-1.3,on?.56:.3,[.02,on?.15:.04,mid],front,back,eye,on?.35:0)
+  m=pose([at[0],at[1]-.02,at[2]-.05],straightBat(0,-20),-1.28,on?.56:.3,[.02,on?.15:.04,mid],front,back,eye,on?.35:0)
+  f=pose([at[0],at[1]-.01,at[2]-.03],straightBat(0,-14),-1.28,on?.5:.26,[.02,on?.14:.04,mid],front,back,eye,on?.3:0)
+ }else if(type==='insideOut'){
+  // Backs away to leg to free the arms, then lifts over cover.
+  const hit=straightBat(o,16),front=[-.1,40,-.52],back=[-.24,70,.2]
+  c=pose(meet(hit,ball),hit,-1.12,.36,[-.16,.1,-.18],front,back,eye,.4)
+  m=pose([.34,1.22,-.44],straightBat(o,112),-.95,.2,[-.15,.06,-.2],front,back,away,.7)
+  f=pose([-.02,1.5,-.38],straightBat(o,226),-.7,.04,[-.14,.02,-.2],front,back,away,1)
+ }else if(type==='helicopter'){
+  // Digs out the yorker, then whips the bat round above the head.
+  const hit=straightBat(-.15,12),front=[-.04,30,-.42],back=[.06,72,.28]
+  c=pose(meet(hit,ball),hit,-1.0,.42,[-.02,.16,-.1],front,back,eye,.3)
+  m=pose([.0,1.2,-.52],crossBat(-30,38,.4),-.6,.16,[-.03,.07,-.1],front,back,away,.6)
+  f=pose([-.04,1.66,-.2],crossBat(-196,34),-.28,-.06,[-.04,.0,-.1],front,back,away,1)
+ }else if(type==='jab'){
+  const front=[-.16,30,-.16],back=[.12,60,.3],hit=crossBat(14,-34)
+  c=pose(meet(hit,ball),hit,-.86,.24,[-.02,.05,.1],front,back,eye,.2)
+  m=pose([-.02,1.14,-.42],crossBat(-34,4),-.62,.16,[-.03,.04,.09],front,back,away,.3)
+  f=pose([-.1,1.2,-.4],crossBat(-66,30),-.5,.12,[-.03,.03,.08],front,back,away,.4)
+ }else if(type==='dab'){
+  const hit=crossBat(120,-44),front=[.0,85,.0],back=[.12,105,.36],at=meet(hit,ball)
+  c=pose(at,hit,-1.72,.48,[-.04,.12,.2],front,back,eye)
+  m=pose([at[0],at[1]-.03,at[2]+.02],crossBat(128,-46),-1.74,.5,[-.04,.13,.2],front,back,[2,.6,2.5])
+  f=pose([at[0],at[1]-.02,at[2]+.02],crossBat(126,-44),-1.74,.46,[-.04,.12,.2],front,back,[4,.7,5])
+ }else if(type==='paddle'){
+  const front=[Math.max(.04,Math.min(.3,x-.1)),20,-.55],back=[-.02,50,.34],hit=crossBat(8,-40)
+  c=pose(meet(hit,ball),hit,-.88,.56,[.03,.38,-.14],front,back,eye,1)
+  m=pose([.02,.8,-.6],crossBat(-34,-34),-.76,.5,[.02,.38,-.14],front,back,[-2,.5,1.5],1)
+  f=pose([-.08,.88,-.52],crossBat(-74,-20),-.6,.42,[.02,.36,-.14],front,back,[-4,.6,4],1)
+ }else if(type==='reverse'){
+  const front=[.06,45,-.55],back=[-.02,62,.34],hit=reverseBat(-14,-24)
+  c=pose(meet(hit,ball),hit,-.95,.5,[.0,.38,-.14],front,back,eye,1)
+  m=pose([.3,.86,-.5],reverseBat(66,loft?14:-8),-1.2,.38,[.0,.38,-.14],front,back,away,1)
+  f=pose([.38,loft?1.2:1.04,-.2],reverseBat(138,loft?42:18),-1.55,.22,[.0,.34,-.13],front,back,away,1)
+ }else if(type==='reverseScoop'){
+  const front=[.0,50,-.42],back=[-.06,64,.28],hit=batTurn(unit(-.05,-.2,-.95),unit(.45,.85,-.2))
+  c=pose(meet(hit,ball),hit,-.95,.5,[-.02,.26,-.08],front,back,eye,.6)
+  m=pose([.24,1.0,-.44],batTurn(unit(.4,.5,-.76),unit(.4,.65,.6)),-1.15,.36,[-.02,.24,-.08],front,back,[2,2,3],.6)
+  f=pose([.28,1.16,-.3],batTurn(unit(.62,.76,-.1),unit(.1,.05,1)),-1.3,.24,[-.02,.2,-.08],front,back,[3,2.4,4],.6)
  }else{ // Leg glance
   const front=[.0,45,-.4],hit=batTurn(unit(.04,-1,-.12),unit(-.72,0,-.7))
   c=pose(meet(hit,ball),hit,-1.02,.44,[.03,.1,-.14],front,anchorFoot,eye,.2)
@@ -468,13 +525,15 @@ function shotPoses({type,o,loft},ball){
 // Where the bat meets the ball, in pitch space: near the real ball, within what the shot allows.
 const CONTACT_AT={drive:[.04,.5,.28,.75,-.72],punch:[.04,.46,.5,1.05,-.34],flick:[-.05,.3,.3,.62,-.5],cut:[.62,.95,.55,1.15,.06],
  lateCut:[.55,.8,.4,.8,.42],upperCut:[.52,.75,1.35,1.6,.04],pull:[.05,.4,.75,1.25,-.62],hook:[.02,.3,1.3,1.55,-.55],
- sweep:[.12,.44,.22,.45,-.98],slog:[.12,.44,.25,.6,-.98],ramp:[.1,.36,.45,.9,-.95],glance:[-.02,.26,.3,.62,-.42]}
+ sweep:[.12,.44,.22,.45,-.98],slog:[.12,.44,.25,.6,-.98],ramp:[.1,.36,.45,.9,-.95],glance:[-.02,.26,.3,.62,-.42],
+ defence:[.04,.42,.26,.6,-.7],backDefence:[.04,.42,.5,1,-.26],insideOut:[.3,.6,.28,.7,-.66],helicopter:[.0,.36,.2,.42,-.62],
+ jab:[.0,.36,.7,1.1,-.5],dab:[.55,.8,.4,.8,.4],paddle:[.08,.38,.22,.45,-.85],reverse:[.12,.42,.22,.45,-.94],reverseScoop:[.18,.44,.4,.85,-.92]}
 function contactPoint(type){
  const [x0,x1,y0,y1,z]=CONTACT_AT[type],side=rigSide()
  return vec(Math.max(x0,Math.min(x1,(landing-man.position.x)*side)),Math.max(y0,Math.min(y1,height)),z)
 }
-function playStroke(kind,back){
- stroke=pickShot(angle,high,kind,back)
+function playStroke(kind,back,soft=false,blocked=false){
+ stroke=pickShot(angle,high,kind,back,soft,blocked)
  stroke.ball=contactPoint(stroke.type);stroke.poses=shotPoses(stroke,stroke.ball)
  // The ball touches the face of the bat, not its middle.
  stroke.touch=stroke.ball.clone().add(vec(-1,0,0).applyQuaternion(stroke.poses[0].bat).multiplyScalar(.14))
@@ -488,8 +547,10 @@ function battingPose(now,load,release){
  if(release>0){
   const [c,m,f]=(stroke||(stroke=Object.assign(pickShot(angle,high,length,backFoot),{idle:true}),stroke.poses=shotPoses(stroke,contactPoint(stroke.type)),stroke)).poses
   // Shots across the line bring the bat round the off side, not behind the head.
-  const u=(release/CONTACT)**1.4,round=/pull|hook|ramp/.test(stroke.type)
-  const wide=round&&release<CONTACT&&Object.assign(mixPose(lift,c,.55),{grip:vec(.3,stroke.type==='ramp'?1:1.2,.02),bat:crossBat(108,stroke.type==='hook'?20:6)})
+  // Reversed shots bring it down the leg side instead.
+  const u=(release/CONTACT)**1.4,flip=/reverse/.test(stroke.type),round=flip||/pull|hook|ramp|jab|paddle/.test(stroke.type)
+  const wide=round&&release<CONTACT&&Object.assign(mixPose(lift,c,.55),flip?{grip:vec(.12,1,-.3),bat:reverseBat(-96,4)}:
+   {grip:vec(.3,/ramp|paddle/.test(stroke.type)?1:1.2,.02),bat:crossBat(108,stroke.type==='hook'?20:6)})
   k=release<CONTACT?wide?u<.5?mixPose(lift,wide,u*2):mixPose(wide,c,u*2-1):mixPose(lift,c,u):release<.58?mixPose(c,m,(release-CONTACT)/(.58-CONTACT)):mixPose(m,f,Math.sin((release-.58)/.42*PI/2))
  }else{
   if(stroke?.idle)stroke=null
@@ -793,6 +854,8 @@ function trackSwipe(e){
   gesture.dx=dx;gesture.dy=dy
   gesture.speed=Math.max(gesture.speed,d/Math.max(35,eventTime(e)-gesture.time))
   action.textContent='RELEASE'
+  // Name the shot this swipe is about to play.
+  el('hint').textContent=pickShot(Math.atan2(dx,dy),high,length,backFoot).name+' · Release in green'
   trail.hidden=false
   Object.assign(trail.style,{left:gesture.x+'px',top:gesture.y+'px',width:d+'px',transform:'rotate('+Math.atan2(dy,dx)+'rad)'})
  }
@@ -1602,7 +1665,7 @@ const strength=quality*power*(poor?.74:1)*(gap===2?.69:1)
 shot=missed?null:trace(angle,high,strength)
 last=missed?(line===0&&height<.8?'W':0):shot.runs
 contactMade=!missed;caught=contactMade&&last==='W'
-if(!timeout||held)playStroke(length,backFoot);else stroke=null
+if(!timeout||held)playStroke(length,backFoot,power<SOFT,power<SOFT&&(missed||last===0));else stroke=null
 const feedback=missed?(timeout?(held?'Release sooner':'No swing detected'):gap>=3?'Out of reach':t<1?'Swung too early':'Swung too late'):caught?'Caught in the field':last===6?'Cleared the rope':last===4?'Through the gap':poor?'Wrong shot for length':gap===2?'Stretched for it':shot.d>25?'Stopped in the deep':'Fielded inside the ring'
 if(last==='W')wickets++;else runs+=last
 innings.push({player:striker,result:last,loft:high,point:shot?{x:shot.x,y:shot.y}:null})
@@ -1999,7 +2062,7 @@ function bowlReplay(o,outcome){
  specialOut=reason&&reason!=='Bowled'?reason:''
  landing=o.end;height=o.h;hit=performance.now();state='result'
  const deep=o.depth>=7||o.depth<=0&&o.h>1
- if(path||!reason||reason==='Bowled')playStroke(o.depth>=9?'Bouncer':o.depth>=4?'Good length':'Full',deep);else stroke=null
+ if(path||!reason||reason==='Bowled')playStroke(o.depth>=9?'Bouncer':o.depth>=4?'Good length':o.depth>2?'Full':'Yorker',deep,false,!!path&&path.runs===0&&path.d<16);else stroke=null
  if(path)impact=()=>sample(high?'willow1':'willow2',.96)
  else if(!reason)sample('glove',.65)
  beginReplay()
