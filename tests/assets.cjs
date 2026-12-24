@@ -28,7 +28,7 @@ function kit(){
 const requests=[]
 global.fetch=url=>{
  requests.push(url)
- if(url==='assets/manifest.json')return Promise.resolve({ok:true,json:()=>Promise.resolve({bat:{file:'kit.glb',node:'Bat'},stump:{file:'kit.glb',node:'Stump'},ball:{file:'missing.glb'}})})
+ if(url==='assets/manifest.json')return Promise.resolve({ok:true,json:()=>Promise.resolve({bat:{file:'kit.glb',node:'Bat'},stump:{file:'kit.glb',node:'Stump',fit:'box'},ball:{file:'missing.glb'}})})
  if(url==='assets/kit.glb')return Promise.resolve({ok:true,arrayBuffer:()=>Promise.resolve(kit())})
  return Promise.resolve({ok:false})
 }
@@ -52,12 +52,13 @@ setTimeout(()=>{
  near(centre.y,-.3625,'Bat is centred on the stand-in')
  near(centre.x,0,'Bat ignores the offset inside the file')
 
- // Stumps: all eight pieces, and the thin stand-in box does not stretch the model.
+ // Stumps use the box fit: the model takes the stand-in's exact height, width and depth.
  const posts=wickets3D.slice(0,3)
  ok(posts.every(p=>p.userData.model&&!p.material.visible),'Stump models attached')
  const post=extent(posts[0]).getSize(new T.Vector3)
  near(post.y,.78,'Stump keeps the stand-in height')
- near(post.x,.78*.5/9,'Stump is not stretched')
+ near(post.x,.04,'Box fit fills the stand-in width')
+ near(post.z,.04,'Box fit fills the stand-in depth')
  ok(!wickets3D[3].userData.model&&wickets3D[3].material.visible,'Unlisted bail stays code-built')
 
  // A file that fails to download leaves the code-built ball.

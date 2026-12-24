@@ -24,14 +24,18 @@ poses, replays, scoring and tests behave the same with or without a model.
 | `file` | File name inside `dist/assets/`. Several entries can share one file. It downloads once. |
 | `node` | Optional. Name of one object inside the file. Omit to use the whole scene. |
 | `rotation` | Optional. Radians around x, y, z, applied before fitting. Use it to stand the model the same way up as the stand-in. |
+| `fit` | Optional. `"box"` fills the stand-in's height, width and depth exactly. Omit to match the longest side and keep the model's proportions. |
 | `scale` | Optional. Multiplier on the automatic fit. |
 | `position` | Optional. Offset in game units after centring. |
 
 The model is scaled so its longest side equals the longest side of the stand-in, then centred on
-it. One game unit is about one metre, but props such as the ball are drawn larger than life for
-readability, so the stand-in decides the size.
+it. One game unit is about one metre, but props are drawn larger and chunkier than life so they
+read at phone size, so the stand-in decides the size. Real-scale stumps and bats look thin from
+the bowler's end. `"fit": "box"` gives a model the stand-in's exact silhouette.
 
-Slots available now: `bat`, `stump`, `bail`, `ball`. A slot is created in `dist/game.js` with
+Slots available now: `bat`, `stump`, `bail`, `ball`. All four use the CC0 Low Poly Cricket Model
+Pack, prepared by `tools/prepare_cricket_pack.py`. The pack's pitch is not used: it is a real-scale
+25 m strip with its own crease markings, and the game's creases sit about 21 units apart. A slot is created in `dist/game.js` with
 `dress(standIn, 'name')`.
 
 An empty manifest costs one small request. `three-addons.js` (the glTF loader, about 15 kB

@@ -5,7 +5,10 @@ Only CC0 or CC BY material belongs here. CC BY entries must keep the author and 
 
 File | Title | Author | Source URL | Licence | Changes made
 -----|-------|--------|------------|---------|-------------
-(no models yet)
+bat.glb | Low Poly Cricket Model Pack: bat | NRG Studios (nrgs) | https://nrgs.itch.io/lp-cricket-model-pack | CC0 1.0 | Pack texture bat_7, scaled to 512 px
+stump.glb | Low Poly Cricket Model Pack: stump | NRG Studios (nrgs) | https://nrgs.itch.io/lp-cricket-model-pack | CC0 1.0 | Pack texture stump_2, scaled to 256 px
+bails.glb | Low Poly Cricket Model Pack: bail | NRG Studios (nrgs) | https://nrgs.itch.io/lp-cricket-model-pack | CC0 1.0 | Two bails placed end to end, texture scaled to 256 px
+ball.glb | Low Poly Cricket Model Pack: red ball | NRG Studios (nrgs) | https://nrgs.itch.io/lp-cricket-model-pack | CC0 1.0 | Mirrored half added to complete the sphere, textures scaled to 256 px
 
 three-addons.js in the parent folder contains GLTFLoader and SkeletonUtils from Three.js r160,
 Copyright 2010-2023 Three.js Authors, MIT licence.

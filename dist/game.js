@@ -24,9 +24,12 @@ function wear(standIn,name){
  copy.position.set(0,0,0);copy.rotation.set(...(spec.rotation||[0,0,0]));copy.updateMatrixWorld(true)
  shape.setFromObject(copy)
  const size=space.getSize(new T.Vector3),from=shape.getSize(new T.Vector3)
- const fit=(spec.scale||1)*Math.max(size.x,size.y,size.z)/(Math.max(from.x,from.y,from.z)||1)
- pivot.scale.setScalar(fit)
- pivot.position.copy(space.getCenter(new T.Vector3)).addScaledVector(shape.getCenter(new T.Vector3),-fit).add(new T.Vector3(...(spec.position||[0,0,0])))
+ // Default: match the longest side and keep the model's proportions. "fit":"box" fills the
+ // stand-in on every axis, which keeps the silhouette the game was tuned to read at phone size.
+ const fit=new T.Vector3().setScalar(Math.max(size.x,size.y,size.z)/(Math.max(from.x,from.y,from.z)||1))
+ if(spec.fit==='box')fit.set(size.x/(from.x||1),size.y/(from.y||1),size.z/(from.z||1))
+ pivot.scale.copy(fit.multiplyScalar(spec.scale||1))
+ pivot.position.copy(space.getCenter(new T.Vector3)).sub(shape.getCenter(new T.Vector3).multiply(fit)).add(new T.Vector3(...(spec.position||[0,0,0])))
  // A scaled stand-in mesh would stretch its child, so cancel that scale first.
  if(standIn.isMesh)skin.scale.set(1/standIn.scale.x,1/standIn.scale.y,1/standIn.scale.z)
  pivot.add(copy);skin.add(pivot);standIn.add(skin);standIn.userData.model=skin
