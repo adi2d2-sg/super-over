@@ -3,5 +3,8 @@
   "stump": {"file": "stump.glb", "fit": "box"},
   "bail": {"file": "bails.glb", "fit": "box"},
   "ball": {"file": "ball.glb"},
-  "striker": {"file": "striker.glb"}
+  "striker": {"file": "striker.glb"},
+  "fielder": {"file": "fielder.glb"},
+  "keeper": {"file": "keeper.glb"},
+  "umpire": {"file": "umpire.glb"}
 }

@@ -4,7 +4,7 @@
 
 [Play the game](https://one-over-cricket-7k39.adithya-2569.chatgpt.site/) · [Download the illustrated PDF](Super-Over-Design.pdf) · [Source at review](https://github.com/adi2d2-sg/super-over/tree/cf00c8934b18ef4a8ef3c4c36fcd32ed24ec9963)
 
-> This copy also records unreleased work on the `striker-spike` branch: 3D models, a skinned striker and shot animation. Chapters 22 and 23 cover it. Everything else describes release 42, which is still the published game.
+> This copy also records unreleased work on the `striker-spike` branch: 3D models, skinned players and shot animation. Chapters 22 and 23 cover it. Everything else describes release 42, which is still the published game.
 
 ![The Super Over opening poster](../dist/cover.webp)
 
@@ -311,7 +311,7 @@ A replay shows the chosen path, fielder effort, catch or running. A dot starts w
 
 The result is already known when the replay starts. Store poses, play the presentation and restore the actors exactly once on exit. The same completion logic handles natural playback and a skip. Reduced motion suppresses additional highlights and official cuts. A victory adds confetti.
 
-> A real bowler’s delivery and external character assets were discussed as references. Release 42 builds players and poses in code. The unreleased branch adds an optional striker model and still poses it in code. No motion-capture library is required.
+> A real bowler’s delivery and external character assets were discussed as references. Release 42 builds players and poses in code. The unreleased branch adds optional player models and still poses them in code. No motion-capture library is required.
 
 ## 14 · Audio and commentary
 
@@ -423,7 +423,7 @@ Automated coverage exercises the game logic with mocked browser and rendering in
 | tests/toss.cjs | Toss caller, coin and order combinations, tie handling |
 | tests/music.cjs | Opening sound, field cues, mixer, ending and mute behavior |
 | tests/assets.cjs | **Unreleased.** Model fitting, shared downloads and the fallback when a file is missing |
-| tests/striker.cjs | **Unreleased.** Every shot for both hands: grip, feet, limb lengths, bat-to-ball contact, swipe side and kit color |
+| tests/striker.cjs | **Unreleased.** Every shot for both hands: grip, feet, limb lengths, bat-to-ball contact, swipe side and kit color. Every other player while waiting, bowling, running and signalling, and no T-pose before a match |
 
 tests/full.cjs uses random outcomes and fails in roughly 1 to 2 runs in 100. The published source did the same before the model work began. Rerun it before treating a single failure as a regression.
 
@@ -462,7 +462,6 @@ The prototype maps A or OK to start, swing, skip and replay. A left stick can ai
 4. Compare the two Indian English styles on actual phones. Decide how to mix speech with the crowd before integrating a selected pack.
 5. Validate artwork and audio distribution rights, review applicable playing conditions and test a paired controller before any store launch.
 6. Decide whether a slow swipe should lose more power. The slowest swipe still has 0.78 power, so a player cannot reliably block or drop the ball for a single. This changes game balance, so test it on its own.
-7. Decide whether the skinned look extends to the runners, bowler, fielders and umpire. Convert the runners first, because the striker currently changes style when the batters run.
 
 > These items record design questions and possible experiments. None changes the current game or constitutes a release commitment.
 
@@ -499,7 +498,7 @@ Use these short Git IDs with git show to inspect the change behind a decision. R
 
 The field plots show the presets for a right-handed batter. The game mirrors them for a left-hander. Each curve holds RPM constant while speed changes. Use them to distinguish a control issue from an expected change in difficulty.
 
-## 22 · Unreleased: 3D models and the skinned striker
+## 22 · Unreleased: 3D models and skinned players
 
 The game was asked to grow from code-built figures into one that uses free 3D models. Free cricket animations barely exist, while the game already had cricket motion written in code. **Decision.** Keep the code that poses the players and change only the bodies.
 
@@ -512,16 +511,18 @@ The game was asked to grow from code-built figures into one that uses free 3D mo
 | Piece | Source and changes |
 | --- | --- |
 | Bat, ball, stumps, bails | Low Poly Cricket Model Pack by NRG Studios, CC0. The ball ships as one half and is mirrored. |
-| Striker | Universal Base Characters by Quaternius, CC0. The body is smoothed into clothing and reduced. Helmet, pads, gloves and shoes are made by tools/build_striker.py. |
+| Players | Universal Base Characters by Quaternius, CC0. The body is smoothed into clothing and reduced. Kit, caps, hat, pads and gloves are made by tools/build_players.py. |
 | Stadium | Still built in code. The free stadium found was too heavy for a phone. |
 
-### Posing the striker
+### Posing the players
 
-Hips, spine, elbows and knees are solved every frame. Both hands close on the handle, the feet stay planted and a left-hander is a true mirror image. Reference photos corrected three things. The hands sit together near the blade with the V’s down the outside of the bat, the forearms come in from above, and the bat is 0.92 units long instead of about 1.2.
+The runners use the striker’s model. The bowler and fielders share one body, and the keeper and umpire have their own. Each reads its code-built figure every frame, so a bowled or caught ball stays in the hand. Waiting fielders and the keeper crouch, and stand when they move.
+
+For the striker, hips, spine, elbows and knees are solved every frame. Both hands close on the handle, the feet stay planted and a left-hander is a true mirror image. Reference photos corrected three things. The hands sit together near the blade with the V’s down the outside of the bat, the forearms come in from above, and the bat is 0.92 units long instead of about 1.2.
 
 ### Budget
 
-The baseline phone is a Nothing Phone (3a) Lite. The striker is 7,856 triangles against a limit of 8,000. The full table is in docs/ASSETS.md and still needs confirming on the phone.
+The baseline phone is a Nothing Phone (3a) Lite. The striker is 7,856 triangles against a limit of 8,000, and everyone else is about 2,800 to 3,300. The batting view now takes about 84 draw calls, down from about 140, because each body is one mesh instead of ten. The full table is in docs/ASSETS.md and still needs confirming on the phone.
 
 ### Rejected or on hold
 
@@ -530,7 +531,7 @@ The baseline phone is a Nothing Phone (3a) Lite. The striker is 7,856 triangles 
 - A cricketer pack marked NoAI. It needs the creator’s permission before an AI assistant works on it.
 - Mixamo as a base. Its raw files may not be redistributed, which conflicts with a shared repository.
 
-> Example · Remove the striker line from the manifest and reload. The code-built striker returns and the match plays the same. Regression check · tests/assets.cjs and tests/striker.cjs.
+> Example · Remove the four player lines from the manifest and reload. The code-built players return and the match plays the same. Regression check · tests/assets.cjs and tests/striker.cjs.
 
 ## 23 · Unreleased: shots from the swipe
 

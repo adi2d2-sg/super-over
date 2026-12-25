@@ -42,15 +42,18 @@ An empty manifest costs one small request. `three-addons.js` (the glTF loader, a
 compressed) is downloaded only when the manifest lists something. A missing or broken file
 leaves the code-built piece on screen.
 
-## Skinned striker
+## Skinned players
 
 `striker` in the manifest is a rigged body rather than a prop. `poseBody` in `dist/game.js` reads
 the code-built striker's joints every frame, plants the feet, closes both hands on the bat and adds
 hip and spine movement. The code-built striker still runs underneath, so timing, replays and scoring
-are unchanged. Remove the manifest line to return to it. The runners, bowler, fielders and umpire
-are still code-built.
+are unchanged. Remove the manifest line to return to it.
 
-`tools/build_striker.py` makes the file from the CC0 Quaternius body. Its bones have no rest rotation
+The runners reuse `striker`. `fielder` dresses the bowler and nine fielders, and `keeper` and `umpire`
+have their own files. `poseFigure` drives all of them from their code-built joints. Skin tones are
+set per player when the model loads.
+
+`tools/build_players.py` makes all four files from the CC0 Quaternius body. Their bones have no rest rotation
 and face -Z.
 
 ### Shots
@@ -75,7 +78,7 @@ baseline. Confirm them on the phone, in portrait, under floodlights with a full 
 | Triangles added by all models in view | 60,000 |
 | Draw calls per frame | 150, no higher than today |
 | Striker, bowler | 8,000 triangles, two draw calls each |
-| Fielders, runners, officials | 3,000 triangles, one draw call each |
+| Fielders, keeper, officials | 3,500 triangles, one draw call each |
 | Prop (bat, ball, stump) | 1,500 triangles each |
 | Texture | 1024 x 1024, one per model, embedded |
 | All models together | 4 MB download |

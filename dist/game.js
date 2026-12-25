@@ -35,28 +35,37 @@ function wear(standIn,name){
  if(standIn.isMesh)skin.scale.set(1/standIn.scale.x,1/standIn.scale.y,1/standIn.scale.z)
  pivot.add(copy);skin.add(pivot);standIn.add(skin);standIn.userData.model=skin
 }
-// A skinned batter follows the code-built one. The code-built joints still run every pose, replay
-// and test. The body reads them each frame, bends its own elbows and knees to match, and adds the
-// hips and spine that the simple rig does not have. Bones are flat and unrotated at rest, so each
-// one is placed directly in the player's own space.
+// Skinned players follow the code-built ones. The code-built joints still run every pose, replay
+// and test, but no longer draw. Each frame the body reads them, bends its own elbows and knees to
+// match, and adds the hips and spine that the simple rig does not have. Bones are flat and unrotated
+// at rest, so each one is placed directly in the player's own space.
 const skinned=[],GRIP_WRIST=new T.Vector3(.062,.080,.016)
-function embody(p,willow){skinned.push({p,willow});return p}
+function embody(p,kind,more={}){skinned.push({p,kind,crouch:0,...more});return p}
+const unseen=new T.MeshBasicMaterial({visible:false})
 function wearBody(entry){
- const {p}=entry,spec=models.striker
+ const {p}=entry,spec=models[entry.kind]
  if(entry.bone||!spec)return
  const copy=T.SkeletonUtils.clone(spec.scene),rest={},bone={}
  let mesh;copy.traverse(o=>{if(o.isSkinnedMesh)mesh=o})
  if(!mesh)return
  for(const b of mesh.skeleton.bones){bone[b.name]=b;rest[b.name]=b.position.clone()}
- mesh.frustumCulled=false
+ // The body never leaves this sphere, so players out of shot are not drawn.
+ mesh.boundingSphere=new T.Sphere(new T.Vector3(0,1,0),2.2)
  mesh.geometry=mesh.geometry.clone()
  mesh.material=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.82})
  for(const joint of [p,p.head,...p.arms,...p.arms.map(a=>a.fore),p.frontLeg,p.backLeg,p.frontLeg.knee,p.backLeg.knee])
-  for(const o of joint.children)if(o.isMesh&&o.material===kitMat)o.visible=false
+  for(const o of joint.children)if(o.isMesh&&o.material===kitMat)o.material=unseen
+ if(entry.tone){
+  const c=mesh.geometry.attributes.color,to=new T.Color(entry.tone)
+  for(let i=0;i<c.count;i++)if(new T.Color(c.getX(i),c.getY(i),c.getZ(i)).getHex()===SKIN)c.setXYZ(i,to.r,to.g,to.b)
+ }
  p.add(copy);Object.assign(entry,{bone,rest,mesh})
+ if(entry.finger)p.add(entry.finger)
+ // The model can arrive before the first ball, so give the batter his guard straight away.
+ if(p===man&&!p.swing)battingPose(0,0,0)
  if(career.kit)applyKit()
 }
-const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
+const SKIN=0xb56843,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
 // Rotation that takes one direction and its bend direction to another pair.
 function turnTo(from,fromBend,to,toBend){
  const frame=(a,b)=>{const x=a.clone().normalize(),z=x.clone().cross(b).normalize();return new T.Matrix4().makeBasis(x,z.clone().cross(x),z)}
@@ -122,8 +131,87 @@ function poseBody({p,willow,bone,rest}){
  p.number.position.copy(bone.spine_03.position).add(V(0,-.03,.192).applyQuaternion(chest))
  p.number.quaternion.copy(chest)
 }
+// Everyone except the striker: runners, bowler, fielders, keeper and umpire.
+const turnX=(a,b=0)=>new T.Quaternion().setFromEuler(new T.Euler(a,b,0,'YXZ'))
+const HANG={_l:turnTo(V(-1,0,0),V(0,0,1),V(0,-1,0),V(0,0,1)),_r:turnTo(V(1,0,0),V(0,0,1),V(0,-1,0),V(0,0,1))}
+function poseFigure(entry){
+ const {p,kind,bone,rest}=entry
+ const put=(name,at,q)=>{bone[name].position.copy(at);bone[name].quaternion.copy(q)}
+ const follow=(name,parent)=>bone[parent].position.clone().add(rest[name].clone().sub(rest[parent]).applyQuaternion(bone[parent].quaternion))
+ const legs=[['_l',-1,p.frontLeg],['_r',1,p.backLeg]]
+ // A fielder at rest waits in a crouch. Any movement stands him up.
+ const busy=legs.reduce((n,[,,leg])=>n+Math.abs(leg.rotation.x)+Math.abs(leg.knee.rotation.x),0)>.03||Math.abs(p.arms[0].rotation.x)>(kind==='keeper'?.85:.4)||p.position.y>.01
+ const goal=busy||entry.upright?0:kind==='keeper'?1:kind==='fielder'?.45:0
+ entry.crouch+=(goal-entry.crouch)*(entry.placed?.16:1);entry.placed=true
+ const low=entry.crouch,swing=Math.max(-1,Math.min(1,p.frontLeg.rotation.x-p.backLeg.rotation.x))*(busy?1:0)
+ // Feet first: where the code-built legs put them, lowered so the standing foot meets the ground.
+ const hips=V(0,rest.pelvis.y,rest.pelvis.z+.16*low),twist=.16*swing,feet=legs.map(([side,s,leg])=>{
+  const root=rest['thigh'+side].clone(),shin=leg.quaternion.clone().multiply(leg.knee.quaternion)
+  const ankle=root.add(rest['calf'+side].clone().sub(rest['thigh'+side]).applyQuaternion(leg.quaternion)).add(rest['foot'+side].clone().sub(rest['calf'+side]).applyQuaternion(shin))
+  ankle.x+=s*.13*low
+  return {side,s,ankle,shin,pole:V(s*(.1+.35*low),0,-1).applyQuaternion(leg.quaternion)}
+ })
+ const drop=Math.max(0,Math.min(.24,Math.min(...feet.map(f=>f.ankle.y))-rest.foot_l.y))
+ hips.y-=drop+.34*low
+ const lean=.62*low+(busy&&kind==='striker'?.16:0)
+ put('pelvis',hips,turnX(-lean*.45,twist))
+ ;['spine_01','spine_02','spine_03'].forEach((name,i)=>put(name,follow(name,i?'spine_0'+i:'pelvis'),turnX(-lean*(.6+.2*i),twist*(.4-.6*i))))
+ const chest=bone.spine_03.quaternion,look=p.head.quaternion
+ put('neck_01',follow('neck_01','spine_03'),chest.clone().slerp(look,.5))
+ put('Head',follow('Head','neck_01'),look)
+ for(const {side,s,ankle,shin,pole} of feet){
+  const calf='calf'+side,foot='foot'+side,hip=follow('thigh'+side,'pelvis'),down=V(0,-1,0),front=V(0,0,-1)
+  ankle.y-=drop
+  const lift=Math.min(1,Math.max(0,ankle.y-rest[foot].y)/.22)
+  const knee=bendTo(hip,ankle,rest['thigh'+side].distanceTo(rest[calf]),rest[calf].distanceTo(rest[foot]),pole)
+  put('thigh'+side,hip,turnTo(down,front,knee.clone().sub(hip),pole))
+  put(calf,knee,turnTo(rest[foot].clone().sub(rest[calf]),front,ankle.clone().sub(knee),pole))
+  put(foot,ankle,turnX(0,-s*(.1+.35*low)).slerp(shin,lift));put('ball'+side,follow('ball'+side,foot),bone[foot].quaternion)
+ }
+ p.arms.forEach((arm,i)=>{
+  const side=i?'_r':'_l',s=i?1:-1,upper='upperarm'+side,lower='lowerarm'+side,hand='hand'+side
+  put('clavicle'+side,follow('clavicle'+side,'spine_03'),chest)
+  const shoulder=follow(upper,'clavicle'+side),a=rest[upper].distanceTo(rest[lower]),b=rest[lower].distanceTo(rest[hand])
+  const swingArm=arm.quaternion.clone().multiply(arm.fore.quaternion),back=V(0,0,1)
+  // The wrist goes to the code-built wrist, so a bowled or caught ball stays in the hand.
+  const wrist=V(0,-.215,0).applyQuaternion(arm.fore.quaternion).add(arm.fore.position).applyQuaternion(arm.quaternion).add(arm.position)
+  const pole=back.clone().applyQuaternion(arm.quaternion)
+  const cup=arm.rotation.order==='XZY'?Math.min(1,Math.max(0,arm.rotation.x/1.5)):0
+  if(cup)wrist.lerp(V(s*.085,1.24,-.47),cup)
+  if(low>.01){
+   wrist.lerp(kind==='keeper'?V(s*.1,.62,-.44):V(s*.2,.72,-.36),low/(kind==='keeper'?1:.45));pole.add(V(s*.8*low,0,0))
+  }
+  const far=wrist.clone().sub(shoulder),need=far.length()-(a+b)*.99
+  shoulder.addScaledVector(far.normalize(),Math.max(0,Math.min(.1,need)))
+  const elbow=bendTo(shoulder,wrist,a,b,pole),out=V(s,0,0),reach=wrist.clone().sub(elbow)
+  put(upper,shoulder,turnTo(out,back,elbow.clone().sub(shoulder),pole))
+  put(lower,elbow,turnTo(out,back,reach,pole))
+  if(kind==='striker'){
+   // Batting gloves are shaped round a handle. The right hand carries the bat, pointing ahead.
+   const grip=swingArm.multiply(turnX(i?.45:.3));put(hand,wrist,grip)
+   if(i&&p.blade){
+    p.blade.quaternion.copy(grip)
+    p.blade.position.copy(wrist).sub(V(s*GRIP_WRIST.x,GRIPS[1]+GRIP_WRIST.y,GRIP_WRIST.z).applyQuaternion(grip))
+   }
+  }else{
+   // Palms forward in the crouch, and cupped upwards to take a catch.
+   const open=turnTo(out,V(0,-1,0),V(-s*.15,-1,-.35),V(0,-.35,-1)),q=bone[lower].quaternion.clone().slerp(open,Math.min(1,low/(kind==='keeper'?1:.45)))
+   if(cup)q.slerp(turnTo(out,V(0,-1,0),V(-s*.25,.25,-1),V(0,1,.2)),cup)
+   put(hand,wrist,q)
+  }
+ })
+ if(entry.finger){entry.finger.position.copy(bone.hand_l.position).add(V(-.17,-.01,-.01).applyQuaternion(bone.hand_l.quaternion));entry.finger.quaternion.copy(bone.hand_l.quaternion).multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),PI/2))}
+ p.number.position.copy(bone.spine_03.position).add(V(0,-.03,.192).applyQuaternion(chest))
+ p.number.quaternion.copy(chest)
+}
+const shot3D=new T.Frustum,inShot=new T.Sphere
 function show3D(camera){
- for(const entry of skinned)if(entry.bone&&entry.p.visible)poseBody(entry)
+ camera.updateMatrixWorld()
+ shot3D.setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse.copy(camera.matrixWorld).invert()))
+ for(const entry of skinned)if(entry.bone&&entry.p.visible){
+  if(entry.p===man)poseBody(entry)
+  else if(shot3D.intersectsSphere(inShot.set(V(0,1,0).add(entry.p.position),2.2)))poseFigure(entry)
+ }
  R.render(S,camera)
 }
 function loadModels(){
@@ -144,7 +232,7 @@ function loadModels(){
      if(!scene)return
      models[name]={...spec,scene}
      for(const [standIn,wanted] of dressed)if(wanted===name)wear(standIn,name)
-     if(name==='striker')skinned.forEach(wearBody)
+     for(const entry of skinned)if(entry.kind===name)wearBody(entry)
     }).catch(()=>{})
    }
   })
@@ -328,7 +416,7 @@ let bat=group(man,.44,1.04,-.34)
 const willow=group(bat);willow.rotation.y=-Math.PI/2
 box(willow,navy,0,-.185,0,.05,.31,.05);box(willow,0xf5ca86,0,-.64,0,.17,.62,.085);box(willow,0xfc5120,0,-.52,.045,.155,.22,.01)
 dress(willow,'bat')
-embody(man,bat)
+embody(man,'striker',{willow:bat})
 let striker,partner,reserve
 function batter(name,number,left=Math.random()<.5){
  return {name,number,hand:left?1:-1}
@@ -338,9 +426,12 @@ function changeEnds(){
  else if(last===1||last===3)[striker,partner]=[partner,striker]
 }
 // From the bowler end, the unmirrored rig has the blade on screen left (RHB).
-function rigSide(){return -striker.hand}
+// Models can load on the title screen, before a line-up exists. The opener bats left-handed.
+function rigSide(){return -(striker?striker.hand:1)}
 function setLineup(){
  man.scale.x=rigSide()
+ // Turn the guard round with the batting hand, so introductions never show a stale stance.
+ if(man.swing)battingPose(0,0,0)
  man.number.scale.x=rigSide()
  man.number.material=shirts[striker.number]
  runners.forEach((p,i)=>{
@@ -1368,6 +1459,9 @@ rigid(umpire.head,(part,taper)=>{
  taper(navy,0,.14,0,.215,.22,.045)
 })
 const finger=box(umpire.arms[0].fore,0xd88a5b,0,-.415,0,.039,.156,.042)
+for(const p of runners)embody(p,'striker')
+fieldPlayers.forEach((p,i)=>embody(p,i===10?'keeper':'fielder',{upright:p===bowler,tone:[0xb56843,0x804129,0xd88a5b,0x9d502f,0x653721][i%5]}))
+embody(umpire,'umpire',{upright:true,tone:0xd88a5b,finger})
 function signal(t=-1){
  const up=Math.min(1,Math.max(0,t/.34)),ease=up*up*(3-2*up)
  finger.visible=t>=0&&last==='W'&&up>.45

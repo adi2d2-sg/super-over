@@ -9,14 +9,23 @@ global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.w
 
 global.self=global
 const read=f=>{const b=require('fs').readFileSync(f);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length)}
-global.fetch=url=>Promise.resolve(url==='assets/manifest.json'?{ok:true,json:()=>Promise.resolve({striker:{file:'striker.glb'}})}:
- url==='assets/striker.glb'?{ok:true,arrayBuffer:()=>Promise.resolve(read(url))}:{ok:false})
+global.fetch=url=>Promise.resolve(url==='assets/manifest.json'?{ok:true,json:()=>Promise.resolve(Object.fromEntries(['striker','fielder','keeper','umpire'].map(k=>[k,{file:k+'.glb'}])))}:
+ /^assets\/(striker|fielder|keeper|umpire)\.glb$/.test(url)?{ok:true,arrayBuffer:()=>Promise.resolve(read(url))}:{ok:false})
 eval(require('fs').readFileSync('game.js','utf8')+`
 const ok=require('assert')
 setTimeout(()=>{
  const {bone,mesh,rest}=skinned[0]||{}
  ok(bone,'Striker model attached')
- ok(!man.head.children.some(o=>o.isMesh&&o.visible),'Code-built head hidden')
+ // Before any match starts, everyone has a body and nobody stands with arms out.
+ ok(!striker&&skinned.length===15,'Checked before a line-up exists')
+ for(const e of skinned){
+  ok(e.bone,e.kind+' has a model')
+  e.p===man?poseBody(e):poseFigure(e)
+  for(const side of ['_l','_r'])ok(e.bone['hand'+side].position.y<e.bone['upperarm'+side].position.y-.2,e.kind+' is in a T-pose')
+  ok(e.mesh.geometry.index.count/3<=(e.kind==='striker'?8000:3500),e.kind+' is too heavy')
+  ok(!e.p.head.children.some(o=>o.isMesh&&o.material.visible),e.kind+' still draws its code-built head')
+ }
+ ok(!man.head.children.some(o=>o.isMesh&&o.material.visible),'Code-built head hidden')
  ok(mesh.geometry.index.count/3<=8000,'Inside the triangle budget')
  reserve=batter('C',2);partner=batter('B',1)
  const kinds={Yorker:.23,Full:.48,'Good length':.81,Bouncer:1.55},seen=new Set
@@ -52,6 +61,30 @@ setTimeout(()=>{
    const middle=bat.localToWorld(V(0,-.645,0)),meet=V(man.position.x+rigSide()*played.ball.x,played.ball.y,played.ball.z)
    ok(middle.distanceTo(meet)<.06,played.name+' misses the ball by '+middle.distanceTo(meet))
   }
+ }
+ // The rest of the side follows the code-built joints without stretching or leaving the ground.
+ const team=(e,where)=>{
+  poseFigure(e);e.p.updateMatrixWorld(true)
+  for(const side of ['_l','_r'])for(const [a,b] of [['upperarm','lowerarm'],['lowerarm','hand'],['thigh','calf'],['calf','foot']]){
+   const now=e.bone[a+side].position.distanceTo(e.bone[b+side].position)
+   ok(Math.abs(now-e.rest[a+side].distanceTo(e.rest[b+side]))<.03,e.kind+' '+a+' is '+now+' long '+where)
+  }
+  for(const b of Object.values(e.bone))ok(b.quaternion.toArray().every(Number.isFinite)&&Math.abs(b.quaternion.length()-1)<1e-3,e.kind+' bad rotation '+where)
+  const low=Math.min(e.bone.foot_l.position.y,e.bone.foot_r.position.y)-e.rest.foot_l.y
+  ok(Math.abs(low)<.05,e.kind+' floats by '+low+' '+where)
+ }
+ const quick=skinned.find(e=>e.p===bowler)
+ for(let t=-.9;t<1;t+=.04){runUp(t,true,900,1,1);team(quick,'bowling at '+t)
+  // The released ball starts in the bowler's hand.
+  if(Math.abs(t)<.021){
+   const palm=bowler.scale.x>0?quick.bone.hand_r:quick.bone.hand_l,from=bowler.arms[1].fore.localToWorld(V(0,-.31,-.06))
+   ok(palm.getWorldPosition(V()).distanceTo(from)<.22,'Ball leaves '+palm.getWorldPosition(V()).distanceTo(from)+' from the hand')
+  }}
+ for(const e of skinned)if(e.p!==man&&e.p!==bowler){
+  for(let i=0;i<40;i++)poseFigure(e)
+  team(e,'waiting')
+  if(e.p===umpire)for(const [result,t] of [[6,.6],[4,.4],['W',.6]]){last=result;signal(t);team(e,'signalling '+result)}
+  else for(let t=0;t<.5;t+=.03){stride(e.p,t);team(e,'running at '+t)}
  }
  stroke=null;ok(seen.size===21,'Shots seen '+[...seen])
  // The flat face looks down the pitch in the stance, for either hand.
