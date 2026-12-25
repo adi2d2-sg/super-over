@@ -426,6 +426,7 @@ Automated coverage exercises the game logic with mocked browser and rendering in
 | tests/striker.cjs | **Unreleased.** Every shot for both hands: grip, feet, limb lengths, bat-to-ball contact, swipe side and kit color. Every other player while waiting, bowling, running and signalling, and no T-pose before a match |
 | tests/lbw.cjs | **Unreleased.** Every tracking verdict for both hands, how often the umpire is right, when reviews are kept, and the bowling side button |
 | tests/aim.cjs | **Unreleased.** 192 deliveries against their aiming lines, which way each one moves, and leaving and resuming a match |
+| tests/running.cjs | **Unreleased.** Calling a run: when it is offered, the score, who is out and smooth movement either way |
 | tests/teams.cjs | **Unreleased.** Ten teams, kits that swap with the innings, India’s openers and bowler ratings |
 | tests/extras.cjs | **Unreleased.** Wides, no-balls and free hits in both innings, ball counts, and the umpire’s six signals |
 
@@ -613,9 +614,23 @@ The controls used to cover about 40% of the screen height across the full width.
 
 ### Running between the wickets
 
-Batters used to flip round between runs, and their arms kept moving after the last one. They now slow down, touch down, turn and stop. A three takes 4.8 seconds instead of 2.8.
+Batters used to flip round between runs, and their arms kept moving after the last one. They now slow down, touch down, turn and stop. A three takes 4.9 seconds instead of 2.8.
 
-About one run in ten is close, meaning the fielding side needed almost no more time to prevent it. The batter then dives, the throw arrives just behind him and the banner reads Safe. AI batters who are run out also dive. The player’s own batters cannot be run out.
+About one run in ten is close, meaning the fielding side needed almost no more time to prevent it. The batter then dives, the throw arrives just behind him and the banner reads Safe. AI batters who are run out also dive.
+
+### Calling a run
+
+The player’s batters still take the safe runs by themselves. When one more might be there, a RUN button appears while the ball is being fielded. Tap it to go. Leave it, or tap elsewhere, to stay.
+
+| Button | Chance of making it |
+| --- | --- |
+| Lime · Good chance | Above 68% |
+| Amber · Risky | 42 to 68% |
+| Red · Long shot | 30 to 42% |
+
+The chance comes from how nearly the shot was worth the extra run. A quick call adds up to 8 points and a late one takes off up to 4. The button is not shown below 30%, on tight runs already taken, after a third run or once the target is passed. It came up on about half of fielded shots in testing.
+
+Completed runs count if a batter is run out. On an odd run the partner is out, on an even one the striker, because that batter is running to the keeper’s end. The new batter faces next. A run-out counts on a no-ball or a free hit.
 
 ## 25 · Unreleased: teams, named bowlers and corrected movement
 

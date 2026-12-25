@@ -20,7 +20,7 @@ nav{display:grid;grid-template-columns:repeat(2,min(42vw,180px));gap:6px}nav but
 <div id=rotate>Rotate for landscape play</div><div id=trail hidden></div><footer><button id=mode>Swipe mode</button><div id=move><span>Crease position</span><div id=steps><button aria-label="Move left">‹</button><button aria-label="Position 1">○</button><button aria-label="Position 2">○</button><button aria-label="Position 3">○</button><button aria-label="Position 4">○</button><button aria-label="Position 5">○</button><button aria-label="Move right">›</button></div></div><div id=msg><span id=striker></span><span id=partner></span><span id=deliveryText>Super Over</span></div><div id=aim aria-label="Shot direction"><button>Left</button><button class=on>Straight</button><button>Right</button></div><nav><button id=front>Front foot</button><button id=back>Back foot</button><button class=on id=ground>Grounded</button><button id=loft>Lofted</button></nav><div hidden id=track><span id=pulse aria-hidden=true>♥</span><span id=pin></span></div><button id=action>PLAY BALL</button><small id=hint>Tap or press Space to start</small></footer>
 <button id=mapBtn aria-label="Open field map" title="Field map (M)" aria-haspopup="dialog"><span id=mini></span>Field</button>
 <dialog id=fieldMap aria-labelledby=mapTitle><div class=mapGrid><div id=largeMap></div><div><h2 id=mapTitle>Field map</h2><div><button id=flat>Grounded</button><button id=air>Lofted</button></div><p id=legend></p><p>Drag to aim along the dashed line.</p><button id=expert>Expert • Off</button><button class=on id=returnGame autofocus>Back to play</button></div></div></dialog>
-<button id=skip hidden aria-label="Skip replay"><span id=announcement role=status hidden></span><span id=skipHint>Tap anywhere to skip</span></button><dialog id=modal><div id=confetti aria-hidden=true></div><h1 id=title></h1><div id=mixer><h3>Audio</h3><label>Master<input id=masterVolume type=range min=0 max=100></label><label>Match sounds<input id=matchVolume type=range min=0 max=100></label><label>Crowd<input id=crowdVolume type=range min=0 max=100></label><label>Music<input id=musicVolume type=range min=0 max=100></label><a href="audio/credits.txt" target="_blank" rel="noopener">Recording credits · CC0</a></div><p id=info></p><div id=postgame hidden>
+<button id=runCall hidden></button><button id=skip hidden aria-label="Skip replay"><span id=announcement role=status hidden></span><span id=skipHint>Tap anywhere to skip</span></button><dialog id=modal><div id=confetti aria-hidden=true></div><h1 id=title></h1><div id=mixer><h3>Audio</h3><label>Master<input id=masterVolume type=range min=0 max=100></label><label>Match sounds<input id=matchVolume type=range min=0 max=100></label><label>Crowd<input id=crowdVolume type=range min=0 max=100></label><label>Music<input id=musicVolume type=range min=0 max=100></label><a href="audio/credits.txt" target="_blank" rel="noopener">Recording credits · CC0</a></div><p id=info></p><div id=postgame hidden>
 <div id=totals></div>
 <div id=switcher><button id=cardTab>Scorecard</button><button id=aiTab hidden>AI batting</button><button id=wheelTab>Wagon Wheel</button></div>
 <table id=cardTable><thead><tr><th id="batHead">Your batting</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead><tbody id=figures></tbody></table>
@@ -54,7 +54,7 @@ nav{display:grid;grid-template-columns:repeat(2,min(42vw,180px));gap:6px}nav but
   <div id="tossActions"><button id="tossA"></button><button id="tossB"></button></div>
  </div>
 </dialog>
-<link rel=stylesheet href="match.css?v=47">
+<link rel=stylesheet href="match.css?v=48">
 <span id="venueName" hidden></span><dialog id="hub"></dialog>
 <div id="defend" hidden>
 <div id="bTop"><button id="bMenu">☰ Menu</button><div id="bScore"></div><button id="bSound">Sound</button></div>
@@ -91,4 +91,4 @@ nav{display:grid;grid-template-columns:repeat(2,min(42vw,180px));gap:6px}nav but
  <strong id="bPrompt">Swipe up</strong>
 </div><div id="bHint"><div id="bTip"></div><div id="bBar" hidden><span id="bPulse" aria-hidden="true">♥</span><span id="bPin"></span></div></div><button id="bGo">BOWL</button></div>
 </div>
-<script src=three.min.js></script><script src="game.js?v=53"></script></html>
+<script src=three.min.js></script><script src="game.js?v=54"></script></html>

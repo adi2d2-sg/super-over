@@ -21,7 +21,7 @@ const pans=[]
 audio.createStereoPanner=()=>{const p={value:0};pans.push(p);return {pan:p,connect(){}}}
 audio.createOscillator=node
 muted=false
-last=1;contactMade=true;aim=-1
+last=1;runTotal=1;contactMade=true;aim=-1
 fieldAudio(.15,.9,true);fieldAudio(.16,.9,true)
 fieldAudio(.9,.9,true);fieldAudio(.92,.9,true)
 check(played.join(',')==='step1,step3,glove'&&pans.at(-1).value<0)

@@ -526,7 +526,8 @@ function batter(name,number,left=Math.random()<.5){
  return {name,number,hand:left?1:-1}
 }
 function changeEnds(){
- if(last==='W')striker=reserve
+ // Run out on an odd run, it is the partner who goes. The new batter comes in at the keeper's end.
+ if(last==='W'){if(risk&&!risk.safe&&runTotal%2)partner=striker;striker=reserve}
  else if(last===1||last===3)[striker,partner]=[partner,striker]
 }
 // From the bowler end, the unmirrored rig has the blade on screen left (RHB).
@@ -984,7 +985,7 @@ function trace(a,loft,strength){
    const collected=time+Math.max(0,Math.sqrt(dist)-reach)/5.5
    // The time the fielding side needs, counted in runs. A small remainder means they only just made it.
    const worth=(collected+d/25)/1.45,runs=d<carry?'W':Math.min(3,Math.floor(worth))
-   return {x,y,d,carry,runs,nearest,close:runs>0&&worth-runs<CLOSE}
+   return {x,y,d,carry,runs,nearest,worth,close:runs>0&&worth-runs<CLOSE}
   }
  }
  return end
@@ -1187,16 +1188,16 @@ const shotColor={0:'#c5d0dd',1:'#55d7ff',2:'#55d7ff',3:'#55d7ff',4:'#d7ff42',6:'
 function scoreStrip(name,total,out,items){
  return '<div class="strip"><span>'+name+'</span><strong>'+total+'/'+out+'</strong><div>'+Array.from({length:Math.max(6,items.length)},(_,i)=>{
   const value=items[i]
-  return '<span style="color:'+(shotColor[value]||(isExtra(value)?'#ffc46b':'#7086a2'))+'">'+(value??'–')+'</span>'
+  return '<span style="color:'+(shotColor[value]||(/W$/.test(value)?shotColor.W:isExtra(value)?'#ffc46b':'#7086a2'))+'">'+(value??'–')+'</span>'
  }).join('')+'</div></div>'
 }
 function scorecard(){
  el('totals').innerHTML=scoreStrip(mine.name,runs,wickets,balls)+scoreStrip(foe.name,opponent,aiWickets,aiBalls)
  const rows=lineup.map((player,index)=>{
   const faced=innings.filter(d=>d.player===player)
-  const sum=faced.reduce((s,d)=>s+(d.result==='W'?0:d.result),0)
+  const sum=faced.reduce((s,d)=>s+(d.result==='W'?d.ran||0:d.result),0)
   const count=n=>faced.filter(d=>d.result===n).length
-  const status=count('W')?(faced.at(-1).point?'Caught':'Bowled'):index===2&&!faced.length&&wickets===0?'Did not bat':'Not out'
+  const status=innings.some(d=>d.out===player)?'Run out':faced.some(d=>d.result==='W'&&!d.out)?(faced.at(-1).point?'Caught':'Bowled'):index===2&&!faced.length&&wickets===0?'Did not bat':'Not out'
   return '<tr><th scope="row">'+player.name+'<span>'+status+'</span></th><td>'+sum+'</td><td>'+faced.length+'</td><td>'+count(4)+'</td><td>'+count(6)+'</td><td>'+(faced.length?(100*sum/faced.length).toFixed(1):'–')+'</td></tr>'
  }).join('')
  el('figures').innerHTML=rows
@@ -1225,7 +1226,7 @@ function drawWheel(selected){
  }).join('')
  el('spokes').innerHTML=lines
  const d=innings[selected]
- el('wheelNote').textContent=d?(!d.point?(d.result==='W'?'Bowled':'Missed')+' · No contact':(d.loft?'Lofted':'Grounded')+' · '+(d.result==='W'?'Caught':d.result+' run'+(d.result===1?'':'s'))):lines?'Select a ball to isolate its path.':'No bat contact this over.'
+ el('wheelNote').textContent=d?(!d.point?(d.result==='W'?'Bowled':'Missed')+' · No contact':(d.loft?'Lofted':'Grounded')+' · '+(d.out?d.out.name+' run out':d.result==='W'?'Caught':d.result+' run'+(d.result===1?'':'s'))):lines?'Select a ball to isolate its path.':'No bat contact this over.'
  el('ballList').querySelectorAll?.('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===selected))
 }
 function showWheel(on){
@@ -1415,7 +1416,7 @@ function board(){
   el('dots').innerHTML=balls.map(v=>'<i>'+v+'</i>').join('');return
  }
  el('score').textContent=runs+'/'+wickets;el('left').textContent=6-legalBalls()
- el('dots').innerHTML=Array.from({length:Math.max(6,balls.length)},(_,i)=>'<i style="color:'+(balls[i]==='W'?'#ff8181':isExtra(balls[i])?'#ffc46b':'#dbff48')+'">'+(balls[i]??'·')+'</i>').join('')
+ el('dots').innerHTML=Array.from({length:Math.max(6,balls.length)},(_,i)=>'<i style="color:'+(/W$/.test(balls[i])?'#ff8181':isExtra(balls[i])?'#ffc46b':'#dbff48')+'">'+(balls[i]??'·')+'</i>').join('')
 }
 function ui(a,m,h){
 el('tv').disabled=state!=='ready';stadium()
@@ -1570,8 +1571,9 @@ function noise(seconds,frequency,volume,attack,delay=0,bus="match"){
 }
 function announce(){
  announced=true;banner.hidden=false
+ if(risk)board()
  if(caught&&!muted&&!playClip('glove',1.05,.85,'match',false,aim*.78)){noise(.12,1100,.95,.006);tone(175,.11)}
- if(last==='W'&&!caught&&!specialOut&&!sample('stumps',1.05,1.06)){noise(.19,2400,.72,.003);tone(310,.14)}
+ if(last==='W'&&!caught&&(!specialOut||risk)&&!sample('stumps',1.05,1.06)){noise(.19,2400,.72,.003);tone(310,.14)}
  if(last!==0){
   const reaction=bowling?(last==='W'?'six':last>=4?'gasp':'applause'):last===6?'six':last===4?'four':last==='W'?'gasp':'applause'
   if(sample(reaction,last===6?1:last===4?.78:last==='W'?.9:.38,1,'crowd'))return
@@ -1743,7 +1745,63 @@ function strokeCamera(raw){
 let stopAt=0,throwIn=0,tight=false
 const tightRun=()=>tight
 const collectAt=()=>stopAt
-const runsDone=()=>last===1?2.04:.9+last*1.3
+// Runs being run in this replay, when the first one starts, and when each is finished.
+let runTotal=0,runStart=0
+const RUN_ENDS=[0,2.04,3.5,4.9]
+const runsDone=()=>runStart+RUN_ENDS[runTotal]
+// ---- Calling a run ----
+// The safe runs are taken anyway. If one more might be there, a button offers it while the ball is
+// fielded. Tap it and the batters go. Leave it and they stay.
+let offer=null,risk=null
+// How likely the extra run is. worth is the time the fielding side needs, counted in runs.
+const runChance=shot=>.08+.84*Math.max(0,Math.min(1,shot.worth-shot.runs))
+function offerRun(){
+ offer=risk=null;el('runCall').hidden=true
+ if(bowling||!contactMade||freeSaved||!shot?.nearest||!(shot.worth>=0)||![0,1,2].includes(last)||shot.runs!==last||shot.close)return
+ if(target&&runs>=target)return
+ // There must be time to finish the throw as well as the run.
+ if(last?stopAt+1.1>RUN_ENDS[last+1]:stopAt>1.2)return
+ const chance=runChance(shot)
+ if(chance<.3)return // Not worth asking.
+ offer={chance,until:last?runsDone()-.7:.72}
+}
+function showOffer(raw,q){
+ const button=el('runCall')
+ if(!offer)return
+ if(q>=offer.until)return stay()
+ if(raw<SWING+.08)return
+ if(offer.opened===undefined){
+  const level=offer.chance>.68?0:offer.chance>.42?1:2
+  offer.opened=q;button.className=['good','risky','long'][level]
+  button.innerHTML='<small>'+['Quick single?','Second run?','Third run?'][last]+'</small><b>RUN</b><span>'+['Good chance','Risky','Long shot'][level]+'</span><i></i>'
+  button.hidden=false;el('skipHint').hidden=true;tone(660,.07)
+ }
+ button.style.setProperty('--left',1-(q-offer.opened)/(offer.until-offer.opened))
+}
+function stay(){offer=null;el('runCall').hidden=true;el('skipHint').hidden=false}
+function takeRun(){
+ if(state!=='result'||offer?.opened===undefined)return
+ const q=Math.max(0,replayClock((performance.now()-hit)/1000)),{chance,opened,until}=offer
+ if(q>=until)return stay()
+ // A quick call helps a little.
+ const safe=Math.random()<chance+.08-.12*Math.min(1,(q-opened)/(until-opened)),before=last,entry=innings.at(-1)
+ stay();risk={safe,before}
+ runTotal=before+1;if(!before)runStart=q
+ // Either way it is close unless the chance was good. Out: the throw wins. Safe: he is just in.
+ tight=!safe||chance<.68
+ throwIn=safe?runsDone()+(tight?.1:.4):Math.max(runsDone()-.35,stopAt+.75);replayLength=Math.max(throwIn,runsDone())+.8
+ const extra=ballExtra==='Nb'?'Nb+':''
+ if(safe){runs++;last=before+1;entry.result=last;balls[balls.length-1]=extra?extra+last:last}
+ else{
+  wickets++;last='W';specialOut='Run out'
+  // The batter running to the keeper's end is out: the partner on an odd run, the striker on an even one.
+  Object.assign(entry,{result:'W',ran:before,out:runTotal%2?partner:striker})
+  balls[balls.length-1]=extra+(before||'')+'W'
+ }
+ banner.textContent=(extra?'NO BALL · ':'')+(safe?(tight?'SAFE! · ':'')+last+(last===1?' RUN':' RUNS'):'RUN OUT!')
+ resultText=banner.textContent;calls=umpireCalls(last,ballExtra);announced=false;banner.hidden=true
+ if(!muted)unlock()
+}
 let resultText=''
 function beginReplay(){
  el('shotName').hidden=!stroke||!contactMade;el('shotName').textContent=stroke?stroke.name:''
@@ -1758,6 +1816,7 @@ function beginReplay(){
   }
  }
  el('replayFlag').hidden=true
+ runStart=0;runTotal=last>0&&last<4?last:0
  replayLength=last===6?2.55:last===4?2.1:caught?2.05:last==='W'||last==='Wd'?1.5:last===0?contactMade?1.85:1.3:runsDone()+.55
  tight=false
  stopAt=last===0&&contactMade?.96:last>0&&last<4?runsDone()-.36:.74*replayLength
@@ -1779,6 +1838,7 @@ function beginReplay(){
  else if(freeSaved)banner.textContent='NOT OUT · '+(ballExtra==='Nb'?'NO BALL':'FREE HIT')
  else if(ballExtra==='Nb')banner.textContent='NO BALL · '+banner.textContent
  calls=umpireCalls(last,ballExtra);resultText=banner.textContent
+ offerRun()
  skip.hidden=false;document.body.className='replaying'
  actors=[]
  for(const f of fieldPlayers){
@@ -1788,6 +1848,7 @@ function beginReplay(){
 }
 function finishReplay(){
  if(state!=='result')return
+ stay()
  stroke=null;impact=null;el('shotName').hidden=true
  signal();el('replayFlag').hidden=true;skip.hidden=true;banner.hidden=true
  for(const p of [...fieldPlayers,...runners])p.lean=p.stoop=0
@@ -1812,7 +1873,10 @@ function finishReplay(){
  }
  else {changeEnds();ready()}
 }
-skip.onclick=e=>{e.stopPropagation();finishReplay()}
+el('runCall').onclick=e=>{e.stopPropagation();takeRun()}
+// While a run is on offer, a tap anywhere else means no.
+const skipOrStay=()=>offer?.opened!==undefined?stay():finishReplay()
+skip.onclick=e=>{e.stopPropagation();skipOrStay()}
 // Fielding. Every pose comes from the replay clock, so it can be skipped, slowed or shown again.
 const RUN_SPEED=7.6,REACT=.15,RAMP=.3
 const smooth=(v,a=0,b=1)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)}
@@ -1906,18 +1970,19 @@ function dive(p,k){
  p.children[0].visible=k<.5
 }
 function batterRun(p,q,far){
- const each=runsDone()/last,n=Math.min(last-1,Math.floor(q/each)),t=q-n*each,final=n===last-1,up=.35,down=final?0:.25
- const top=PITCH_RUN/(each-(up+down)/2),stop=2*OVERRUN/top
+ // Every run but the last is timed the same way whatever follows, so taking one more never jumps.
+ const since=Math.max(0,q-runStart),n=[2,1,0].find(k=>k<runTotal&&since>=RUN_ENDS[k]),each=RUN_ENDS[n+1]-RUN_ENDS[n],t=since-RUN_ENDS[n],final=n===runTotal-1,up=.35,down=.25
+ const top=PITCH_RUN/(each-(up+down)/2),stop=2*OVERRUN/top,reach=each-down/2
  let done,speed
  if(t<up){done=top*t*t/(2*up);speed=top*t/up}
  else if(!final&&t>each-down){const left=each-t;done=PITCH_RUN-top*left*left/(2*down);speed=top*left/down}
- else if(t<=each){done=top*(t-up/2);speed=top}
- else{const over=Math.min(stop,t-each);done=PITCH_RUN+top*over*(1-over/(2*stop));speed=top*(1-over/stop)}
+ else if(t<=reach||!final){done=top*(t-up/2);speed=top}
+ else{const over=Math.min(stop,t-reach);done=PITCH_RUN+top*over*(1-over/(2*stop));speed=top*(1-over/stop)}
  const away=(n+far)%2===0
  // The batter running to the keeper's end dives. He lands full length, so his feet stop short.
  let fall=0
  if(final&&!away&&tightRun()){
-  const slide=.55,short=PITCH_RUN-.6,from=short/top+up/2-slide/2,left=Math.max(0,from+slide-t)
+  const slide=.55,short=PITCH_RUN-(risk&&!risk.safe?2.1:.6),from=short/top+up/2-slide/2,left=Math.max(0,from+slide-t)
   if(t>from){done=short-top*left*left/(2*slide);speed=top*left/slide}
   fall=smooth(t,from-.16,from+.16)
  }
@@ -1935,7 +2000,7 @@ function playReplay(q){
  const cam=replayCam,clamp=x=>Math.max(0,Math.min(1,x))
  const pct=clamp(q/replayLength),A=collectAt(),u=clamp(q/A)
  const dx=-Math.sin(angle),dz=-Math.cos(angle)
- const running=last>0&&last<4
+ const running=runTotal>0
  fieldAudio(q,A,running)
  const boundaryHit=last===4||last===6
  const bowled=last==='W'&&!caught&&!specialOut
@@ -1979,7 +2044,7 @@ function playReplay(q){
  }else if(shot?.nearest){
   const f=shot.nearest,p=f.obj
   // The ball is taken half a metre in front of him, so he stops just behind its line.
-  const back=caught?0:.5,x=-shot.x+dx*back,z=-shot.y+dz*back,from=homeOf(p),throws=!caught&&!specialOut
+  const back=caught?0:.5,x=-shot.x+dx*back,z=-shot.y+dz*back,from=homeOf(p),throws=!caught&&(!specialOut||risk)
   fielderRun(p,x,z,q,runPlan(Math.hypot(x-from.x,z-from.z),A-(caught?.2:.12)),caught?Math.atan2(dx,dz):Math.atan2(x,z-.3))
   if(caught){
    const grab=clamp((u-.45)/.55),reach=smooth(q,A-.5,A-.06)
@@ -2029,7 +2094,7 @@ function playReplay(q){
   b.z=Math.min(b.z,keeper.position.z-.25)
   cam.position.set(3,1.4,1.8);cam.lookAt(0,.67,.45)
  }
- if(specialOut==='Run out'&&pct>.52){
+ if(specialOut==='Run out'&&!risk&&pct>.52){
   const dash=clamp((pct-.52)/.38)
   const runner=runners[0];runner.visible=true;runner.position.set(.72,0,-12.4+dash*8.4);runner.rotation.set(0,PI,0,'YXZ');carryBat(runner,dash*8.4,8*(1-smooth(dash,.9,1)));dive(runner,smooth(dash,.66,.9))
   b.x*=1-dash;b.z=b.z*(1-dash)+.65*dash;b.y=.36+dash*(1-dash)*3
@@ -2043,13 +2108,13 @@ function playReplay(q){
   cam.lookAt(0,.7,-10)
   if(tightRun()){
    // Cut to the crease for the finish. The bails come off a moment too late.
-   const side=last%2?1:-1
-   if(q>runsDone()-.7){cam.position.set(side*4.4,1.15,1.7);cam.lookAt(side*.3,.5,-1.3)}
+   const side=runTotal%2?1:-1
+   if(q>runsDone()-.7){const tall=cam.aspect<1;cam.position.set(side*(tall?5.2:4.4),tall?1.7:1.15,tall?3.4:1.7);cam.lookAt(side*.3,.5,tall?-.5:-1.3)}
    const off=smooth(q,throwIn,throwIn+.35)
    wickets3D[3].position.y=.79+.5*Math.sin(off*PI)*.6-.72*off;wickets3D[3].position.z=.65+.35*off
   }
  }
- if(!announced&&q>=(bowled?.24*replayLength:running?.92*A:.985*A))announce()
+ if(!announced&&q>=(bowled?.24*replayLength:risk?throwIn+.05:running?Math.max(.92*A,runsDone()-.68):.985*A))announce()
  cam.updateProjectionMatrix()
 }
 
@@ -2098,7 +2163,7 @@ onkeydown=e=>{
 if(cover.open||toss.open||hub.open||bowling)return
 if(introStart!==null){if(['Space','Enter','Escape'].includes(e.code)){e.preventDefault();exitOpening()}return}
 if(e.code==='KeyV'&&!e.repeat&&!modal.open&&!mapDialog.open){el('tv').onclick();return}
-if(state==='result'){e.preventDefault();if(!e.repeat&&['Space','Enter','Escape'].includes(e.code))finishReplay();return}
+if(state==='result'){e.preventDefault();if(e.repeat)return;if(['KeyR','ArrowUp'].includes(e.code))takeRun();else if(['Space','Enter','Escape'].includes(e.code))skipOrStay();return}
 if(e.code==='KeyM'&&!e.repeat){toggleMap();return}
 if(mapDialog.open)return
 if(!modal.open&&['KeyQ','KeyE'].includes(e.code))shift(crease+(e.code==='KeyQ'?-1:1))
@@ -2132,6 +2197,7 @@ if(t<0)bowlingHand(ball.position);else flight(t)
 track.className=Math.abs(t-1)<=windowSize?"active":""
 if(t>=(swipe?1.32:Math.min(1.31,1/spot)))resolve(1.32,true)}
 if(state==='result'){
+showOffer(raw,q)
 if(impact&&raw>=SWING){impact();impact=null}
 if(stroke){const s=raw/SWING;battingPose(now,1,s<1?CONTACT*Math.max(.001,s):CONTACT+(1-CONTACT)*Math.min(1,(raw-SWING)/.52))}
 else battingPose(now,1,0)
@@ -2148,7 +2214,7 @@ if(highlight&&q>=replayLength){
   for(const p of fieldPlayers)p.lean=p.stoop=0
  }
  const phase=(q-replayLength)/1.65
- const from=last==='W'&&!caught?.1:.49
+ const from=risk?Math.max(0,throwIn/replayLength-.22):last==='W'&&!caught?.1:.49
  playReplay((from+phase*.34)*replayLength)
  highlightCamera(phase)
 }else playReplay(Math.max(0,q))
@@ -2309,7 +2375,7 @@ function recordMatch(){
  saveCareer()
 }
 function awards(){
- const best=lineup.map(p=>[p.name,innings.filter(v=>v.player===p).reduce((n,v)=>n+(+v.result||0),0)])
+ const best=lineup.map(p=>[p.name,innings.filter(v=>v.player===p).reduce((n,v)=>n+(+v.result||v.ran||0),0)])
  const top=best.concat(squad.map(p=>[p.name,p.score])).sort((a,b)=>b[1]-a[1])[0]
  return (top?.[1]?'Top bat '+top.join(' · ')+' · ':'')+'+'+(runs>opponent?50:20)+' XP'
 }
