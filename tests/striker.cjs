@@ -85,7 +85,7 @@ setTimeout(()=>{
   for(let i=0;i<40;i++)poseFigure(e)
   team(e,'waiting')
   if(e.p===umpire)for(const [result,t] of [[6,.6],[4,.4],['W',.6]]){last=result;signal(t);team(e,'signalling '+result)}
-  else for(let t=0;t<.5;t+=.03){stride(e.p,t);team(e,'running at '+t)}
+  else for(let t=0;t<.5;t+=.03){e.p.blade?carryBat(e.p,t*9,8):sprint(e.p,t*9,8);team(e,'running at '+t)}
  }
  stroke=null;ok(seen.size===21,'Shots seen '+[...seen])
  // The flat face looks down the pitch in the stance, for either hand.

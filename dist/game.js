@@ -168,7 +168,7 @@ function poseFigure(entry){
  })
  const drop=Math.max(0,Math.min(.24,Math.min(...feet.map(f=>f.ankle.y))-rest.foot_l.y))
  hips.y-=drop+.34*low+.5*stoop;hips.z+=.12*stoop
- const lean=.62*low+1.15*stoop+(busy&&kind==='striker'?.16:0)+(p.lean||0)
+ const lean=.62*low+1.15*stoop+(p.lean||0)
  put('pelvis',hips,turnX(-lean*.45,twist))
  ;['spine_01','spine_02','spine_03'].forEach((name,i)=>put(name,follow(name,i?'spine_0'+i:'pelvis'),turnX(-lean*(.6+.2*i),twist*(.4-.6*i))))
  const chest=bone.spine_03.quaternion,look=p.head.quaternion
@@ -873,6 +873,7 @@ function elevation(d,carry,loft){
  return loft&&u<1?.15+4*u*(1-u)*carry*.17:.15
 }
 // One trajectory solver for both the assisted map and live shots.
+const CLOSE=.06
 function trace(a,loft,strength){
  const dx=Math.sin(a),dy=Math.cos(a),rope=boundary(a)
  const carry=loft?62*strength*strength:0
@@ -893,8 +894,9 @@ function trace(a,loft,strength){
   }
   if(dist<=reach*reach||d>=range){
    const collected=time+Math.max(0,Math.sqrt(dist)-reach)/5.5
-   const runs=d<carry?'W':Math.min(3,Math.floor((collected+d/25)/1.45))
-   return {x,y,d,carry,runs,nearest}
+   // The time the fielding side needs, counted in runs. A small remainder means they only just made it.
+   const worth=(collected+d/25)/1.45,runs=d<carry?'W':Math.min(3,Math.floor(worth))
+   return {x,y,d,carry,runs,nearest,close:runs>0&&worth-runs<CLOSE}
   }
  }
  return end
@@ -1651,9 +1653,10 @@ function strokeCamera(raw){
  for(const p of runners)p.visible=false
 }
 // When the ball is stopped, and when the batters finish running. The rest of the replay is the throw.
-let stopAt=0
+let stopAt=0,throwIn=0,tight=false
+const tightRun=()=>tight
 const collectAt=()=>stopAt
-const runsDone=()=>.9*(1.85+last*.42)
+const runsDone=()=>last===1?2.04:.9+last*1.3
 let resultText=''
 function beginReplay(){
  el('shotName').hidden=!stroke||!contactMade;el('shotName').textContent=stroke?stroke.name:''
@@ -1668,16 +1671,24 @@ function beginReplay(){
   }
  }
  el('replayFlag').hidden=true
- replayLength=last===6?2.55:last===4?2.1:caught?2.05:last==='W'||last==='Wd'?1.5:last===0?contactMade?1.85:1.3:2.15+last*.42
- stopAt=last===0&&contactMade?.96:last>0&&last<4?.74*(1.85+last*.42):.74*replayLength
+ replayLength=last===6?2.55:last===4?2.1:caught?2.05:last==='W'||last==='Wd'?1.5:last===0?contactMade?1.85:1.3:runsDone()+.55
+ tight=false
+ stopAt=last===0&&contactMade?.96:last>0&&last<4?runsDone()-.36:.74*replayLength
  if(shot?.nearest&&contactMade){
   // Give him time to get there. He is timed from where he stands, as the bowler has followed through.
-  const at=shot.nearest.obj.position,late=Math.max(0,Math.hypot(at.x+shot.x,at.z+shot.y)/9+.75-stopAt)
-  stopAt+=late;replayLength+=late
+  const at=shot.nearest.obj.position,need=Math.hypot(at.x+shot.x,at.z+shot.y)/9+.75,late=Math.max(0,need-stopAt)
+  // On a tight run the throw comes in just behind the diving batter.
+  tight=!!shot.close&&last>0&&last<4&&need<runsDone()-.5
+  stopAt=tight?Math.max(need,runsDone()-.86):stopAt+late;replayLength+=late
+ }
+ throwIn=replayLength-.04
+ if(tight){
+  throwIn=Math.max(runsDone()+.1,stopAt+.82);replayLength=throwIn+.75
  }
  announced=false;recent=[];banner.hidden=true
  banner.textContent=caught?'CAUGHT!':last==='W'?'BOWLED!':last===6?'SIX!':last===4?'FOUR!':last===0?'DOT BALL':last+(last===1?' RUN':' RUNS')
  if(last==='Wd')banner.textContent='WIDE!'
+ else if(tightRun())banner.textContent='SAFE! · '+banner.textContent
  else if(freeSaved)banner.textContent='NOT OUT · '+(ballExtra==='Nb'?'NO BALL':'FREE HIT')
  else if(ballExtra==='Nb')banner.textContent='NO BALL · '+banner.textContent
  calls=umpireCalls(last,ballExtra);resultText=banner.textContent
@@ -1692,7 +1703,8 @@ function finishReplay(){
  if(state!=='result')return
  stroke=null;impact=null;el('shotName').hidden=true
  signal();el('replayFlag').hidden=true;skip.hidden=true;banner.hidden=true
- for(const p of fieldPlayers)p.lean=p.stoop=0
+ for(const p of [...fieldPlayers,...runners])p.lean=p.stoop=0
+ for(const p of runners){p.rotation.x=0;p.children[0].visible=true}
  for(const [o,p,r,v] of actors){o.position.copy(p);o.rotation.copy(r);o.visible=v}
  for(const src of sounds)src.stop()
  sounds=[];actors=[];recent=[]
@@ -1714,14 +1726,6 @@ function finishReplay(){
  else {changeEnds();ready()}
 }
 skip.onclick=e=>{e.stopPropagation();finishReplay()}
-function stride(p,t){
- const swing=Math.sin(t*16)*.73
- p.frontLeg.knee.rotation.x=-.75*Math.max(0,Math.cos(t*16))
- p.backLeg.knee.rotation.x=-.75*Math.max(0,-Math.cos(t*16))
- p.arms.forEach(arm=>arm.fore.rotation.x=.58)
- p.frontLeg.rotation.x=swing;p.backLeg.rotation.x=-swing
- p.arms[0].rotation.x=-swing;p.arms[1].rotation.x=.45+.35*swing
-}
 // Fielding. Every pose comes from the replay clock, so it can be skipped, slowed or shown again.
 const RUN_SPEED=7.6,REACT=.15,RAMP=.3
 const smooth=(v,a=0,b=1)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t)}
@@ -1789,6 +1793,56 @@ function supportPlay(q,A,x,z,busy,throwAt){
 function cupHands(p,k){
  p.arms.forEach((arm,i)=>{arm.fore.rotation.x=.12-.02*k;arm.rotation.order='XZY';arm.rotation.x=1.5*k;arm.rotation.z=(i?-1:1)*.48*k})
 }
+// Between the wickets. A batter speeds up, slows to touch down, turns and goes again. After the last
+// run he carries on past the stumps and comes to a stand.
+const PITCH_RUN=17.6,NEAR=-1.2,OVERRUN=2
+function carryBat(p,distance,speed){
+ const k=Math.min(1,speed/6),swing=Math.sin(distance*2*PI/4),lift=Math.cos(distance*2*PI/4)
+ p.frontLeg.rotation.x=k*(.08+.8*swing);p.backLeg.rotation.x=k*(.08-.8*swing)
+ p.frontLeg.knee.rotation.x=-k*(.2+1.25*Math.max(0,lift));p.backLeg.knee.rotation.x=-k*(.2+1.25*Math.max(0,-lift))
+ p.arms[0].rotation.x=.11-k*.75*swing;p.arms[1].rotation.x=.45+k*.35*swing
+ p.arms[0].fore.rotation.x=.12+1.1*k;p.arms[1].fore.rotation.x=.3+.4*k
+ p.position.y=.06*k*Math.max(0,Math.abs(swing)-.55)/.45
+ p.lean=.2*k
+ p.blade.position.copy(new T.Vector3(0,-.293,0).applyQuaternion(p.arms[1].fore.quaternion).add(p.arms[1].fore.position).applyQuaternion(p.arms[1].quaternion).add(p.arms[1].position))
+ p.blade.rotation.x=1.26+.18*swing*k
+}
+// Flat out along the ground with the bat stretched ahead. k goes from running to fully down.
+function dive(p,k){
+ if(!k)return
+ p.rotation.order='YXZ';p.rotation.x=-1.46*k
+ p.position.y=p.position.y*(1-k)+.34*k+.28*Math.sin(k*PI)
+ p.lean*=1-k
+ for(const leg of [p.frontLeg,p.backLeg]){leg.rotation.x*=1-k;leg.knee.rotation.x=leg.knee.rotation.x*(1-k)-.25*k}
+ p.arms.forEach((arm,i)=>{arm.rotation.x+=((i?2.75:2.3)-arm.rotation.x)*k;arm.fore.rotation.x*=1-k})
+ p.children[0].visible=k<.5
+}
+function batterRun(p,q,far){
+ const each=runsDone()/last,n=Math.min(last-1,Math.floor(q/each)),t=q-n*each,final=n===last-1,up=.35,down=final?0:.25
+ const top=PITCH_RUN/(each-(up+down)/2),stop=2*OVERRUN/top
+ let done,speed
+ if(t<up){done=top*t*t/(2*up);speed=top*t/up}
+ else if(!final&&t>each-down){const left=each-t;done=PITCH_RUN-top*left*left/(2*down);speed=top*left/down}
+ else if(t<=each){done=top*(t-up/2);speed=top}
+ else{const over=Math.min(stop,t-each);done=PITCH_RUN+top*over*(1-over/(2*stop));speed=top*(1-over/stop)}
+ const away=(n+far)%2===0
+ // The batter running to the keeper's end dives. He lands full length, so his feet stop short.
+ let fall=0
+ if(final&&!away&&tightRun()){
+  const slide=.55,short=PITCH_RUN-.6,from=short/top+up/2-slide/2,left=Math.max(0,from+slide-t)
+  if(t>from){done=short-top*left*left/(2*slide);speed=top*left/slide}
+  fall=smooth(t,from-.16,from+.16)
+ }
+ p.rotation.x=0;p.children[0].visible=true
+ p.position.x=far?.72:-.72
+ p.position.z=away?NEAR-done:NEAR-PITCH_RUN+done
+ // He turns through the touchdown: half before it, half after.
+ let turned=n
+ if(n&&t<.2)turned=n-.5+.5*Math.sin(t/.2*PI/2)
+ if(!final&&t>each-.2)turned=n+.5-.5*Math.sin((each-t)/.2*PI/2)
+ p.rotation.y=(far+turned)*PI
+ carryBat(p,n*PITCH_RUN+done,speed);dive(p,fall)
+}
 function playReplay(q){
  const cam=replayCam,clamp=x=>Math.max(0,Math.min(1,x))
  const pct=clamp(q/replayLength),A=collectAt(),u=clamp(q/A)
@@ -1845,13 +1899,13 @@ function playReplay(q){
    b.y=b.y*(1-grab)+1.4*grab
    b.x-=dx*.54*grab;b.z-=dz*.54*grab
   }else if(throws){
-   const release=gatherAndThrow(p,q,A),hand=smooth(q,A+.04,A+.24),fly=clamp((q-release)/(replayLength-.04-release))
+   const release=gatherAndThrow(p,q,A),hand=smooth(q,A+.04,A+.24),fly=clamp((q-release)/(throwIn-release))
    if(hand)b.lerp(p.arms[1].fore.localToWorld(new T.Vector3(0,-.31,-.05)),hand)
    if(fly){
     const away=Math.hypot(x,z-.8)
     b.set(x*(1-fly),2+(1-2)*fly+Math.min(4,away*.09)*4*fly*(1-fly),z+(.8-z)*fly)
    }
-   supportPlay(q,A,-shot.x,-shot.y,p,replayLength-.04)
+   supportPlay(q,A,-shot.x,-shot.y,p,throwIn)
   }
   if(caught)supportPlay(q,A,-shot.x,-shot.y,p)
   cam.position.set(p.position.x-dx*(5-2*pct)+dz*1.2,1.65,p.position.z-dz*(5-2*pct)-dx*1.2)
@@ -1889,27 +1943,23 @@ function playReplay(q){
  }
  if(specialOut==='Run out'&&pct>.52){
   const dash=clamp((pct-.52)/.38)
-  const runner=runners[0];runner.visible=true;runner.position.set(.43,0,-10+dash*9.8);stride(runner,q)
+  const runner=runners[0];runner.visible=true;runner.position.set(.72,0,-12.4+dash*8.4);runner.rotation.set(0,PI,0,'YXZ');carryBat(runner,dash*8.4,8*(1-smooth(dash,.9,1)));dive(runner,smooth(dash,.66,.9))
   b.x*=1-dash;b.z=b.z*(1-dash)+.65*dash;b.y=.36+dash*(1-dash)*3
   wickets3D[3].position.y=.79-.7*clamp((dash-.92)*13)
   cam.position.set(4,1.25,2);cam.lookAt(0,.6,0)
  }
  if(running){
   man.visible=false
-  const count=Math.min(last-.0001,q*last/runsDone())
-  runners.forEach((p,i)=>{
-   p.visible=true
-   const forward=(Math.floor(count)+i)%2===0
-   const step=count%1
-   p.position.z=-20*(forward?step:1-step)
-   p.rotation.y=forward?0:PI
-   stride(p,q*last*.95)
-   if(q>=runsDone())for(const leg of [p.frontLeg,p.backLeg])leg.rotation.x=leg.knee.rotation.x=0
-   p.blade.position.copy(new T.Vector3(0,-.293,0).applyQuaternion(p.arms[1].fore.quaternion).add(p.arms[1].fore.position).applyQuaternion(p.arms[1].quaternion).add(p.arms[1].position))
-   p.blade.rotation.x=1.26+.18*Math.sin(q*12)
-  })
+  runners.forEach((p,i)=>{p.visible=true;batterRun(p,q,i)})
   cam.position.set(Math.max(12,12/(cam.aspect*Math.tan(cam.fov*PI/360))),4.8,-10+Math.sin(q)*2)
   cam.lookAt(0,.7,-10)
+  if(tightRun()){
+   // Cut to the crease for the finish. The bails come off a moment too late.
+   const side=last%2?1:-1
+   if(q>runsDone()-.7){cam.position.set(side*4.4,1.15,1.7);cam.lookAt(side*.3,.5,-1.3)}
+   const off=smooth(q,throwIn,throwIn+.35)
+   wickets3D[3].position.y=.79+.5*Math.sin(off*PI)*.6-.72*off;wickets3D[3].position.z=.65+.35*off
+  }
  }
  if(!announced&&q>=(bowled?.24*replayLength:running?.92*A:.985*A))announce()
  cam.updateProjectionMatrix()
@@ -2091,6 +2141,7 @@ function tutorial(i=touchDefault?1:0){
  '<div class="lessons">'+lessons.map(([s,m],n)=>'<button aria-pressed="'+(n===i)+'" data-do="'+(n+3)+'">'+(s==='Batting'?'Bat':'Bowl')+' · '+m+'</button>').join('')+'</div>'+
  '<ol class="steps"><li>'+setup+'</li><li>'+startStep+'</li><li>'+finishStep+'</li></ol><div class="timingDemo" aria-hidden="true"><i></i></div><p><b>'+tip+'</b></p><p>'+controls+'</p>',[
  ['Practice '+modeName,()=>{
+  dropMatch()
   trainingDefaults={swipe,bowl:el('bMode').selectedIndex}
   launchMode('practice')
   if(bat){swipe=i===1;netLength=-1;practiceBalls=0;gameType='nets';closeHub();begin(1,true)}
@@ -2103,20 +2154,38 @@ function tutorial(i=touchDefault?1:0){
   else handle(e)
  }
 }
-function mainMenu(){
+// Leaving for the menu keeps the match. It ends only when another one starts.
+let held=null
+function leaveMatch(back){
+ held={back,body:document.body.className,at:modal.open?paused:performance.now()}
+ modal.close();mapDialog.close();stopGesture();mainMenu()
+}
+function resumeMatch(){
+ const {back,body,at}=held,away=performance.now()-at
+ held=null;closeHub();document.body.className=body
+ start+=away;hit+=away;if(introStart!==null)introStart+=away
+ stadium();back?.()
+}
+function dropMatch(){if(held){held=null;clearMatch()}}
+function clearMatch(){
  if(trainingDefaults){
   swipe=trainingDefaults.swipe;el('bMode').selectedIndex=trainingDefaults.bowl;trainingDefaults=null
  }
  modal.close();mapDialog.close();toss.close();clearEnding();stopGesture()
  if(bowling)bowling.destroy()
  introStart=null;el('intro').hidden=true
- state='menu';document.body.className='menu';gameType='menu';tied=false
+ state='menu';gameType='menu';tied=false
+}
+function mainMenu(){
+ if(!held)clearMatch()
+ document.body.className='menu'
  const choices=[['Full Super Over','Toss, bat and bowl. Play both innings.'],['Batting Challenge','Chase a simulated score in six balls.'],['Bowling Challenge','Defend a score against three AI batters.'],['Practice','Unlimited batting or bowling drills.']]
- panel('PLAY','Choose your match','<div class="cards">'+choices.map(([name,desc],i)=>'<button data-do="'+(i+3)+'" class="'+(!i?'primary':'')+'">'+name+'<span>'+desc+'</span></button>').join('')+'</div><button class="howTo" data-do="7">How to play · '+(touchDefault?'Swipe':'Classic')+' by default</button>',[
+ panel('PLAY',held?'Match paused':'Choose your match',(held?'<button class="primary resume" data-do="8">Resume match</button><p>Starting another match ends this one.</p>':'')+'<div class="cards">'+choices.map(([name,desc],i)=>'<button data-do="'+(i+3)+'" class="'+(!i&&!held?'primary':'')+'">'+name+'<span>'+desc+'</span></button>').join('')+'</div><button class="howTo" data-do="7">How to play · '+(touchDefault?'Swipe':'Classic')+' by default</button>',[
  ['Career · '+career.xp+' XP',showCareer],['Stadium',groundMenu],['Title screen',()=>location.reload()]])
  const choose=hub.onclick
  hub.onclick=e=>{
   const b=e.target.closest('[data-do]')
+  if(b&&+b.dataset.do===8)return resumeMatch()
   if(b&&+b.dataset.do===7)return tutorial()
   if(b&&+b.dataset.do>=3)launchMode(['full','bat','bowl','practice'][+b.dataset.do-3])
   else choose(e)
@@ -2163,8 +2232,10 @@ function awards(){
  const top=best.concat(squad.map(p=>[p.name,p.score])).sort((a,b)=>b[1]-a[1])[0]
  return (top?.[1]?'Top bat '+top.join(' · ')+' · ':'')+'+'+(runs>opponent?50:20)+' XP'
 }
-el('home').onclick=mainMenu
+el('home').onclick=()=>state==='end'?mainMenu():leaveMatch()
 function launchMode(type){
+ dropMatch()
+ if(bowling)bowling.destroy()
  closeHub();clearEnding();chooseGround();gameType=type;round=1;tied=false;aiLog=[];squad=[];specialOut=''
  if(type==='full'||type==='legacy')return restart()
  if(type==='bat')return begin(1,false)
@@ -2186,7 +2257,7 @@ function startRound(n,first){
 }
 function interval(who,total,out,seq,next){
  state='interval'
- panel('INNINGS BREAK',who+' · '+total+'/'+out,'<div class="series">'+seq.map(v=>'<b>'+v+'</b>').join('')+'</div><p class="scoreLine">'+(who==='You'?'Defend '+total+' runs':'Chase '+(total+1)+' runs')+'</p><p>Six legal deliveries · Two wickets</p>',[[who==='You'?'Choose bowler':'Start chase',()=>{closeHub();next()},true],['Menu',mainMenu]])
+ panel('INNINGS BREAK',who+' · '+total+'/'+out,'<div class="series">'+seq.map(v=>'<b>'+v+'</b>').join('')+'</div><p class="scoreLine">'+(who==='You'?'Defend '+total+' runs':'Chase '+(total+1)+' runs')+'</p><p>Six legal deliveries · Two wickets</p>',[[who==='You'?'Choose bowler':'Start chase',()=>{closeHub();next()},true],['Menu',()=>leaveMatch(()=>interval(who,total,out,seq,next))]])
 }
 const names=['Aarav Sharma','Kabir Singh','Rohan Patel','Ashwin Rao','David Cole','Sam Miles','Rehan Ali','Tom Grey','Arun Nair','Eli Brooks','Dev Shah','Leo Ward','Ayaan Khan','Jay Desai','Ravi Sen','James Fox','Neil Das','Liam Reed','Karan Roy','Tariq Ahmed','Adam Lee','Adil Mir','Will King','Kunal Jain']
 const roles=['Power hitter','Finisher','Technician','Spin specialist','Pace specialist','Unorthodox','Stroke maker']
@@ -2206,22 +2277,28 @@ function startBowling(chase){
  document.body.className='menu';state='selection';freeHit=false;opponent=aiWickets=0;aiBalls=[];aiLog=[]
  defence=chase;target=null;specialOut=''
  squad=roster();striker=squad[0];partner=squad[1];reserve=squad[2]
- session={arm:0,kind:0,cap:1,preset:0,changes:0,custom:null,spin:0}
- const drill=gameType==='drill'
- panel(el('venueName').textContent+' · '+(drill?'PRACTICE':chase?'DEFEND '+(chase-1):'FIRST INNINGS'),drill?'Target practice':'Opposition lineup',drill?'<p>Hit the stumps. Test a new release or switch bowlers at any time.</p>':squad.map(scouting).join(''),[['Choose bowler',chooseBowler,true],['Menu',mainMenu]])
+ session={arm:0,kind:0,cap:0,pick:0,preset:0,changes:0,custom:null,spin:0}
+ showLineup()
+}
+// The other side's batters. Reopened by Back from the bowler screen.
+function showLineup(){
+ const drill=gameType==='drill',chase=defence
+ panel(el('venueName').textContent+' · '+(drill?'PRACTICE':chase?'DEFEND '+(chase-1):'FIRST INNINGS'),drill?'Target practice':'Opposition lineup',drill?'<p>Hit the stumps. Test a new release or switch bowlers at any time.</p>':squad.map(scouting).join(''),[['Choose bowler',chooseBowler,true],['Menu',()=>leaveMatch(showLineup)]])
 }
 function chooseBowler(){
  const drill=gameType==='drill'
- panel('TEAM SETUP','Choose your bowler',selectBox('profile','Bowler preset',['Express right','Left-arm quick','Swing specialist','Left-arm medium','Off-spinner','Leg-spinner','Left-arm orthodox','Left-arm wrist spin','Advanced · Custom'])+
+ panel('TEAM SETUP','Choose your bowler',selectBox('profile','Bowler preset',['Express right','Left-arm quick','Swing specialist','Left-arm medium','Off-spinner','Leg-spinner','Left-arm orthodox','Left-arm wrist spin','Advanced · Custom'],session.pick)+
  '<div class="cards" id="customKit">'+selectBox('customArm','Bowling arm',['Right','Left'])+selectBox('customStyle','Style',['Fast','Medium','Finger spin','Wrist spin'])+'</div>'+
- (drill?'':selectBox('captain','Captaincy',['Aggressive · Adapt every ball','Balanced · Two field changes','Advanced · Manual field'])+'<p>Initial placement and mirroring for a new hand are free.</p>'),[['Continue',()=>{
+ (drill?'':selectBox('captain','Captaincy',['Aggressive · Adapt every ball','Balanced · Two field changes','Advanced · Manual field'],session.cap)+'<p>Initial placement and mirroring for a new hand are free.</p>'),[['Continue',()=>{
  const i=el('profile').selectedIndex,custom=i===8
  session.arm=custom?el('customArm').selectedIndex:+[1,3,6,7].includes(i)
  const k=custom?el('customStyle').selectedIndex:[0,0,1,1,2,3,2,3][i]
  session.kind=Math.min(k,2);session.spin=+(k===3);session.cap=drill?2:el('captain').selectedIndex;session.preset=session.cap===0?1:0
  closeHub();bowling=makeBowling();bowling.start()
- },true],['Menu',mainMenu]])
- el('customKit').hidden=true
+ },true],['Back',()=>{keep();showLineup()}],['Menu',()=>{keep();leaveMatch(chooseBowler)}]])
+ // Choices survive a look at the batters.
+ function keep(){session.pick=el('profile').selectedIndex;if(!drill)session.cap=el('captain').selectedIndex}
+ el('customKit').hidden=session.pick!==8
  el('profile').onchange=()=>el('customKit').hidden=el('profile').selectedIndex!==8
 }
 function endBowling(){
@@ -2494,16 +2571,21 @@ const marks=[0xddff39,0xff5341].map(color=>{
  m.rotation.x=-PI/2;S.add(m);return m
 })
 const trail=Array.from({length:12},(_,i)=>box(S,0xffdddd,0,0,0,.05-i*.003,.05-i*.003,.05-i*.003,orb))
-const guide=Array.from({length:12},()=>box(S,0xfffce6,0,0,0,.045,.045,.045,orb))
+// The aiming line: 14 small dots from the hand to the bounce, then 12 larger ones on to the stumps.
+const AIR=14
+const guide=Array.from({length:AIR+12},(_,i)=>box(S,i<AIR?0xbfe3ff:0xfffce6,0,0,0,...Array(3).fill(i<AIR?.075:.055),orb))
 function predict(){
  const previous=shot
  shot=calculate(goal??0,0,0)
- guide.forEach((dot,i)=>dot.position.copy(position(1-d/20.65*(11-i)/12)))
+ const land=1-Math.max(0,d)/20.65
+ guide.forEach((dot,i)=>dot.position.copy(position(i<AIR?land*(i+.6)/AIR:land+(1-land)*(i-AIR+1)/12)))
  shot=previous
 }
 const mode=$('mode'),side=$('side'),variation={selectedIndex:0,get value(){return choices[style()][this.selectedIndex]}},go=$('go')
 let direction=1,phase='aim',x=0,d=5,log=[],startTime,goal,width,gesture,aimID,shot,releaseTime,progress=0
 const style=()=>kind.selectedIndex
+// Towards the batter's legs. Target practice has no batter, so it assumes a right-hander.
+const inward=()=>drill?-1:-rigSide()
 // Min, natural low/high, max for speed and revolutions.
 const profiles=[[80,130,145,160,400,800,1200,1800],[70,100,120,130,400,900,1400,2000],
  [60,75,90,110,800,1600,2200,2800],[60,70,85,105,800,1800,2500,3200]]
@@ -2513,7 +2595,9 @@ let rpm=(loR+hiR)/2,runMs=2200,drag=null
 const risk=(n,a,b,c,d)=>Math.max(0,(b-n)/(b-a),(n-c)/(d-c))
 function refreshGrip(){
  const v=variation.selectedIndex
- const angle=[[0,-22,22,45,90,-65],[0,-22,22,45,-55,55],[35,-35,0,-62,90,15]][style()][v]*(session.arm?-1:1)
+ // The seam leans the way the ball will move, as the bowler sees it.
+ const swings=style()<2&&(v===1||v===2),mirror=swings?-inward():session.arm?-1:1
+ const angle=[[0,22,-22,45,90,-65],[0,22,-22,45,55,-55],[35,-35,0,-62,90,15]][style()][v]*mirror
  $('spin').style.transform='rotate('+angle+'deg)'
  $('thread').style.animationDuration=1200/rpm+'s'
  $('thread').style.animationDirection=angle<0?'reverse':'normal'
@@ -2556,7 +2640,9 @@ leather.onclick=e=>{if(e.detail===0&&phase==='aim')cycle()}
 leather.onkeydown=e=>{
  if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();adjust(rpm+(e.key==='ArrowUp'?50:-50))}
 }
-const choices=[['Upright','Inswing','Outswing','Slower ball','Cross seam','Knuckleball'],['Upright','Inswing','Outswing','Slower ball','Off cutter','Leg cutter'],['Off break','Leg break','Arm ball','Googly','Top spin','Faster one']]
+const names=[['Upright','Inswing','Outswing','Slower ball','Cross seam','Knuckleball'],['Upright','Inswing','Outswing','Slower ball','Off cutter','Leg cutter'],['Off break','Leg break','Arm ball','Googly','Top spin','Faster one']]
+// Left-arm spin has its own names.
+const choices=session.arm?[names[0],names[1],['Orthodox','Wrist spin','Arm ball','Googly','Top spin','Faster one']]:names
 function options(){
  slider.min=min;slider.max=max;slider.value=Math.round((lo+hi)/2)
  $('low').textContent=min;$('high').textContent=max
@@ -2564,7 +2650,9 @@ function options(){
  slider.style.background='linear-gradient(90deg,#ff4652,#ffcc31 '+pct(lo-5)+',#62fa76 '+pct(lo)+',#62fa76 '+pct(hi)+',#ffcc31 '+pct(hi+5)+',#ff4652)'
  $('thread').innerHTML=[-14,-10,-6,6,10,14].map(x=>'<path transform="translate('+x+' 0)" d="M100 0Q69 100 100 200"/>').join('')
  variation.selectedIndex=session.kind===2?session.spin:0
- prepare();refreshGrip()
+ prepare()
+ // Turn carries a spinner's middle-stump ball down leg, so his first aim allows for it.
+ if(session.kind===2){for(let i=0;i<4;i++)x=clamp(x-calculate(goal,0,0).end*.7,-1.6,1.6);refreshGrip()}
 }
 function lengthName(v){return v<=0?'Full toss':v<2?'Yorker':v<4?'Full':v<7?'Good length':v<9?'Short':'Bouncer'}
 function target(){
@@ -2613,7 +2701,7 @@ function prepare(){
  go.hidden=false
  go.textContent=mode.selectedIndex===1?'HOLD':'BOWL'
  $('tip').textContent=isSwipe()?'Swipe up in green · Start your stroke before red':'Drag to aim · Miss green = no-ball. '+['Tap Bowl, then tap anywhere in green.','Hold until green, then lift.','Tap Bowl, then swipe up and lift in green. Curve for swing.'][mode.selectedIndex]
- target();stats()
+ refreshGrip();stats()
 }
 function aim(e){
  const ray=new T.Raycaster()
@@ -2676,8 +2764,12 @@ function calculate(t,drift,curve){
  const err=clamp((t-goal)/width,-6,6)
  const speed=+slider.value
  const rev=rpm/((loR+hiR)/2)
- const bend=((k===2?[.1,-.1,0,-.14,0,0]:[0,.36,-.36,.08,0,-.06])[v]*hand+curve*.46)*Math.sqrt(rev)
- const turn=(k===2?[.17,-.17,0,.15,0,0][v]:k===1?[0,0,0,0,.085,-.085][v]:[0,0,0,0,.055,-.04][v])*hand*rev
+ // Seen from the bowler, +x is to the left: the off side for a right-hander. Swing is named for the
+ // batter, so an inswinger always comes in to him. Spin and cutters are named for the bowling arm:
+ // a right-armer's off break turns left to right. A left-armer is the mirror image.
+ const into=inward()
+ const bend=((k===2?[.1,-.1,0,-.14,0,0][v]*hand:v===1?.36*into:v===2?-.36*into:[0,0,0,-.08,0,.06][v]*hand)+curve*.46)*Math.sqrt(rev)
+ const turn=(k===2?[-.13,.13,0,-.115,0,0]:k===1?[0,0,0,0,-.085,.085]:[0,0,0,0,-.055,.04])[v]*hand*rev
  const timed=inGreen(t)
  const miss=isSwipe()&&!isNoBall(t)&&!timed
  const error=miss?Math.sign(err)*Math.min(1.8,.4+.32*(Math.abs(err)-1)):err
@@ -2975,7 +3067,7 @@ function startLab(){
  $('sound').onclick=()=>{el('sound').onclick();$('sound').textContent=muted?'Unmute':'Sound'}
  $('menu').onclick=()=>{
   if(phase==='run'||phase==='flight')return
-  panel('BOWLING',drill?'Practice':'Match paused','<p>'+log.length+' deliveries · '+(log.length?(log.reduce((n,o)=>n+o.offset,0)/log.length).toFixed(2):0)+' m average error</p>',[['Resume',closeHub,true],...(drill?[['New bowler',()=>{destroy();aiLog=[];chooseBowler()}]]:[]),['Quit to menu',mainMenu]])
+  panel('BOWLING',drill?'Practice':'Match paused','<p>'+log.length+' deliveries · '+(log.length?(log.reduce((n,o)=>n+o.offset,0)/log.length).toFixed(2):0)+' m average error</p>',[['Resume',closeHub,true],...(drill?[['New bowler',()=>{destroy();aiLog=[];document.body.className='menu';state='selection';chooseBowler()}]]:[]),['Menu',()=>leaveMatch()]])
  }
 }
 return {tick,after,destroy,start:startLab}

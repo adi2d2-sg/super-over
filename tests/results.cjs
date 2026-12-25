@@ -25,6 +25,29 @@ for(let w of [390,844,1440])for(let result of [0,1,2,3,4,6,'caught','bowled','mi
  if(tap)skip.onclick({stopPropagation(){}});else {if(last>=4||last==="W"){frame(hit+replayLength*1000+300);check(slowCut)}frame(hit+6100)}
  check(state==='ready'&&balls.length===1&&man.visible&&skip.hidden&&wickets3D.every(o=>o.rotation.x===0))
 }
+// Batters turn, touch down and stop without a jump, and stand still once the last run is done.
+for(const close of [false,true])for(const want of [1,2,3]){
+ begin(1,false);exitOpening();runners[0].position.x=.43
+ for(let n=0;n<9000;n++){
+  angle=n*.37;shot=trace(angle,false,.4+n%60*.012);if(shot.runs!==want||shot.close!==close)continue
+  last=want;caught=false;contactMade=true;stroke=null;state='result';hit=0;beginReplay()
+  if(tight===close)break
+  finishReplay()
+ }
+ check(tight===close);const diver=runners[want%2?1:0];let old,lowest=0
+ for(let q=0;q<replayLength;q+=1/60){
+  playReplay(q)
+  const v=runners.map(p=>[p.position.z,p.rotation.y,p.arms[0].rotation.x,p.arms[1].rotation.x,p.frontLeg.rotation.x,p.backLeg.rotation.x,p.lean]).flat()
+  if(old)v.forEach((n,i)=>{const step=Math.abs(n-old[i]);check(step<.4);if(q>runsDone()+.45)check(step<.002)})
+  old=v;lowest=Math.min(lowest,diver.rotation.x)
+  // The bat is over the line before the throw arrives.
+  if(close&&q>=throwIn&&q<throwIn+.017)check(diver.position.z>-3.3)
+ }
+ check(close===lowest<-1.4)
+ check(replayLength>runsDone()+.5&&runners[0].position.x===-.72)
+ const far=want%2===1;check(runners[0].position.z<-10===far&&runners[1].position.z<-10!==far)
+ finishReplay();state='ready'
+}
 // Fielders run at human speed and never jump between frames, whatever is hit.
 let fastest=0,worst=0
 for(let n=0;n<400;n++){

@@ -182,3 +182,4 @@ body.bowling{touch-action:none}
  #msg{width:max(190px,25vw)}
 }
 @media(orientation:portrait){#bDrawer{flex-direction:column;align-items:flex-start;gap:6px}#defend :is(#bToggle,#bSwap){height:40px;font-size:12px;padding:0 10px}}
+#hub .resume{display:block;width:100%;margin:0 0 6px;padding:14px;font-size:17px}
