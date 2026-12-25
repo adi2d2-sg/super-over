@@ -1750,20 +1750,18 @@ let runTotal=0,runStart=0
 const RUN_ENDS=[0,2.04,3.5,4.9]
 const runsDone=()=>runStart+RUN_ENDS[runTotal]
 // ---- Calling a run ----
-// The safe runs are taken anyway. If one more might be there, a button offers it while the ball is
-// fielded. Tap it and the batters go. Leave it and they stay.
+// The safe runs are taken anyway. Whenever a shot is fielded, a button offers one more, however slim the
+// chance. Tap it and the batters go. Leave it and they stay.
 let offer=null,risk=null
 // How likely the extra run is. worth is the time the fielding side needs, counted in runs.
 const runChance=shot=>.08+.84*Math.max(0,Math.min(1,shot.worth-shot.runs))
 function offerRun(){
  offer=risk=null;el('runCall').hidden=true
- if(bowling||!contactMade||freeSaved||!shot?.nearest||!(shot.worth>=0)||![0,1,2].includes(last)||shot.runs!==last||shot.close)return
+ if(bowling||!contactMade||freeSaved||!shot?.nearest||!(shot.worth>=0)||![0,1,2].includes(last)||shot.runs!==last)return
  if(target&&runs>=target)return
- // There must be time to finish the throw as well as the run.
- if(last?stopAt+1.1>RUN_ENDS[last+1]:stopAt>1.2)return
- const chance=runChance(shot)
- if(chance<.3)return // Not worth asking.
- offer={chance,until:last?runsDone()-.7:.72}
+ // A fielder too far off to get the throw in makes the run certain.
+ const sure=last>0&&stopAt+1.1>RUN_ENDS[last+1]
+ offer={sure,chance:sure?1:runChance(shot),until:last?runsDone()-.7:.9}
 }
 function showOffer(raw,q){
  const button=el('runCall')
@@ -1781,15 +1779,15 @@ function showOffer(raw,q){
 function stay(){offer=null;el('runCall').hidden=true;el('skipHint').hidden=false}
 function takeRun(){
  if(state!=='result'||offer?.opened===undefined)return
- const q=Math.max(0,replayClock((performance.now()-hit)/1000)),{chance,opened,until}=offer
+ const q=Math.max(0,replayClock((performance.now()-hit)/1000)),{chance,opened,until,sure}=offer
  if(q>=until)return stay()
  // A quick call helps a little.
- const safe=Math.random()<chance+.08-.12*Math.min(1,(q-opened)/(until-opened)),before=last,entry=innings.at(-1)
+ const safe=sure||Math.random()<Math.min(.97,chance+.08-.12*Math.min(1,(q-opened)/(until-opened))),before=last,entry=innings.at(-1)
  stay();risk={safe,before}
- runTotal=before+1;if(!before)runStart=q
+ runTotal=before+1;if(!before)runStart=Math.max(q,stopAt-.94) // Wait a moment if the fielder has far to go.
  // Either way it is close unless the chance was good. Out: the throw wins. Safe: he is just in.
  tight=!safe||chance<.68
- throwIn=safe?runsDone()+(tight?.1:.4):Math.max(runsDone()-.35,stopAt+.75);replayLength=Math.max(throwIn,runsDone())+.8
+ throwIn=safe?runsDone()+(tight?.1:.4):Math.max(runsDone()-.35,stopAt+.75);if(safe)throwIn=Math.max(throwIn,stopAt+.75);replayLength=Math.max(throwIn,runsDone())+.8
  const extra=ballExtra==='Nb'?'Nb+':''
  if(safe){runs++;last=before+1;entry.result=last;balls[balls.length-1]=extra?extra+last:last}
  else{
@@ -1875,7 +1873,7 @@ function finishReplay(){
 }
 el('runCall').onclick=e=>{e.stopPropagation();takeRun()}
 // While a run is on offer, a tap anywhere else means no.
-const skipOrStay=()=>offer?.opened!==undefined?stay():finishReplay()
+const skipOrStay=()=>{if(!offer)finishReplay();else if(offer.opened!==undefined)stay()}
 skip.onclick=e=>{e.stopPropagation();skipOrStay()}
 // Fielding. Every pose comes from the replay clock, so it can be skipped, slowed or shown again.
 const RUN_SPEED=7.6,REACT=.15,RAMP=.3

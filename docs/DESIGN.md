@@ -620,15 +620,15 @@ About one run in ten is close, meaning the fielding side needed almost no more t
 
 ### Calling a run
 
-The player’s batters still take the safe runs by themselves. When one more might be there, a RUN button appears while the ball is being fielded. Tap it to go. Leave it, or tap elsewhere, to stay.
+The player’s batters still take the safe runs by themselves. Whenever a shot is fielded for none, one or two, a RUN button offers one more while the ball is being gathered. Tap it to go. Leave it, or tap elsewhere, to stay.
 
 | Button | Chance of making it |
 | --- | --- |
 | Lime · Good chance | Above 68% |
 | Amber · Risky | 42 to 68% |
-| Red · Long shot | 30 to 42% |
+| Red · Long shot | Below 42%, down to about 8% |
 
-The chance comes from how nearly the shot was worth the extra run. A quick call adds up to 8 points and a late one takes off up to 4. The button is not shown below 30%, on tight runs already taken, after a third run or once the target is passed. It came up on about half of fielded shots in testing.
+The chance comes from how nearly the shot was worth the extra run. A quick call adds up to 8 points and a late one takes off up to 4. If the fielder is too far away to get the throw in, the run is certain. The button used to stay hidden for slim chances, which looked like a fault. It is now missing only after a third run, a boundary, a catch, a miss, a catch on a free hit, or once the target is passed.
 
 Completed runs count if a batter is run out. On an odd run the partner is out, on an even one the striker, because that batter is running to the keeper’s end. The new batter faces next. A run-out counts on a no-ball or a free hit.
 

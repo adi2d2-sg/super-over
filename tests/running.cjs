@@ -20,7 +20,7 @@ function hitFor(runsWanted){
   act();const shot_=real(n*.61,false,.35+n%50*.014)
   if(shot_.runs!==runsWanted){state='ready';bag.push([1,0,false]);continue}
   trace=()=>shot_;resolve(1);trace=real
-  if(offer&&last===runsWanted)return
+  if(offer&&!offer.sure&&last===runsWanted)return
   const old=[runs,wickets];finishReplay();fresh()
  }
  ok(false,'No offer found for '+runsWanted)
@@ -58,6 +58,29 @@ fresh();target=1;act();trace=()=>({...real(1,false,.5),runs:1,worth:1.8,close:fa
 for(const runs_ of [3,4,6,'W']){fresh();act();trace=()=>({x:5,y:20,d:runs_>3?boundary(1):20,carry:runs_==='W'?40:0,runs:runs_,worth:2,nearest:runs_>3?undefined:field[3]});resolve(1);trace=real;ok(!offer,'Offer on '+runs_);finishReplay()}
 // A run out counts on a free hit.
 fresh();freeHit=true;hitFor(1);freeHit=true;step(shown);Math.random=()=>.9999;takeRun();Math.random=chance;ok.equal(wickets,1);finishReplay()
+// Every fielded shot worth up to two gets the button, whatever the chance, and either answer plays out cleanly.
+let asked=0,sures=0
+for(let n=0;n<900;n++){
+ if(state==='end'||n%4===0)fresh();if(state!=='ready')fresh()
+ select(chance()<.4);act();power=.6+chance()*.5;trace=(a,h,s)=>real(chance()*6.28,h,s);resolve(1+(chance()-.5)*.3);trace=real
+ const due=contactMade&&[0,1,2].includes(last)&&!freeSaved
+ ok.equal(!!offer,due,'Offer after '+last+' chance '+(shot&&runChance(shot)))
+ if(!due||n%3===0){finishReplay();continue}
+ ok(step(shown),'Button shown after '+last);asked++
+ const sure=offer.sure,safe=sure||chance()<.5;sures+=sure
+ for(let w=chance()*50;w>0&&offer;w--){clock+=16;frame(clock)}
+ if(!offer){finishReplay();continue}
+ Math.random=()=>safe?0:.9999;takeRun();Math.random=chance;ok.equal(risk.safe,safe)
+ let seen=null;const end=runsDone(),diver=runners[runTotal%2?1:0]
+ for(let c=clock;c<hit+9000&&state==='result';c+=1000/60){clock=c;const q=replayClock((c-hit)/1000);if(q>=replayLength)break;frame(c)
+  if(!runners[0].visible){seen=null;continue}
+  const now_=where();if(seen)now_.forEach((v,i)=>ok(Math.abs(v-seen[i])<(i%3===2?.45:.4),'Jump '+Math.abs(v-seen[i]).toFixed(2)));seen=now_
+  // Out: short of the line when the throw arrives. Safe: home before it.
+  if(q>=throwIn&&q<throwIn+.017)ok(safe?diver.position.z>-3.6:diver.position.z<-3.2,(safe?'Safe':'Out')+' at '+diver.position.z.toFixed(2)+' run '+runTotal)
+ }
+ finishReplay()
+}
+console.log(asked+' calls played out, '+sures+' certain')
 // How often it comes up, and what it is worth.
 const tally={0:[0,0,0],1:[0,0,0],2:[0,0,0]};let fielded=0
 for(let n=0;n<3000;n++){if(state==='end'||n%5===0)fresh();if(state!=='ready')fresh();act();angle=chance()*6.28;power=.6+chance()*.5;trace=(a,h,s)=>real(chance()*6.28,h,s);resolve(1+(chance()-.5)*.2);trace=real;if([0,1,2,3].includes(last)&&contactMade){fielded++;if(offer){const t=tally[last];t[0]++;t[1]+=offer.chance;t[2]+=offer.chance>.68}}finishReplay()}
