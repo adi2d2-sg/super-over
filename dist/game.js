@@ -55,7 +55,7 @@ function wearBody(entry){
  mesh.material=new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.82})
  for(const joint of [p,p.head,...p.arms,...p.arms.map(a=>a.fore),p.frontLeg,p.backLeg,p.frontLeg.knee,p.backLeg.knee])
   for(const o of joint.children)if(o.isMesh&&o.material===kitMat)o.material=unseen
- if(entry.tone){
+ if(entry.kind==='umpire'){
   const c=mesh.geometry.attributes.color,to=new T.Color(entry.tone)
   for(let i=0;i<c.count;i++)if(new T.Color(c.getX(i),c.getY(i),c.getZ(i)).getHex()===SKIN)c.setXYZ(i,to.r,to.g,to.b)
  }
@@ -63,7 +63,7 @@ function wearBody(entry){
  if(entry.finger){p.remove(entry.finger);entry.finger.removeFromParent();entry.open=mesh.geometry;entry.pointing=pointingHand(entry)}
  // The model can arrive before the first ball, so give the batter his guard straight away.
  if(p===man&&!p.swing)battingPose(0,0,0)
- if(career.kit)applyKit()
+ if(shownKits!==null){if(p===umpire)dressSides(shownKits);else if(p.look)paint(p,...p.look)}
 }
 // The model has no finger joints. This copy of its shape closes the left hand but for the index finger.
 function pointingHand({mesh,rest}){
@@ -79,6 +79,93 @@ function pointingHand({mesh,rest}){
  return shape
 }
 const SKIN=0xb56843,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
+// ---- Teams ----
+// Ten Test-playing countries. Player names are invented. Batters are name and hand. Bowlers are name,
+// style, pace, control and movement, where 75 is average. away is worn when two kits look alike.
+const styles=[['Right-arm fast',0,0,0],['Left-arm fast',1,0,0],['Right-arm swing',0,1,0],['Left-arm medium',1,1,0],['Off spin',0,2,0],['Leg spin',0,2,1],['Left-arm orthodox',1,2,0],['Left-arm wrist spin',1,2,1]]
+const TONES={south:[0xb56843,0xc47a4e,0x9d502f,0xb56843,0xa85c39],pale:[0xe3a982,0xdb9a72,0xe8b48c,0xcf8a62,0xe3a982],mixed:[0x804129,0xdb9a72,0x653721,0xe3a982,0x9d502f],dark:[0x653721,0x804129,0x54301f,0x9d502f,0x653721]}
+const team=(name,code,shirt,trim,helmet,number,away,tones,batters,bowlers)=>({name,code,shirt,trim,helmet,number,away,tones:TONES[tones],
+ batters:batters.split(',').map(v=>({name:v.slice(0,-2),left:v.endsWith('L')})),bowlers:bowlers.map(([name,style,pace,control,movement])=>({name,style,pace,control,movement}))})
+const teams=[
+ team('India','IND',0x0b5fe0,0xff8a1f,0x0a2a6b,'#ffffff',0xff8a1f,'south','Vaibav Suryavanshi L,Siddarth A R,Kabir Sen R,Ishaan Rawat L,Arjun Malhotra R,Dhruv Bhandari R,Neel Kashyap L',
+  [['Jasveer Bhatia',0,88,92,86],['Arshan Gill',1,78,80,84],['Harit Pandey',2,74,78,80],['Kartik Yadavan',7,76,82,90],['Akshit Vora',6,80,90,72]]),
+ team('Australia','AUS',0xffc61a,0x0b5d3b,0x0b4a30,'#0b4a30',0x0b5d3b,'pale','Travers Haig L,Mitch Marden R,Stefan Smythe R,Marcus Ladd R,Cam Greenway R,Alec Carrow L,Tim Dawlish R',
+  [['Paddy Cumber',0,86,88,78],['Mitch Starling',1,94,76,86],['Josh Hazelton',2,80,92,80],['Adam Zanetti',5,78,86,80],['Nate Lyndon',4,76,88,82]]),
+ team('England','ENG',0x7cc4f5,0x14285a,0x14285a,'#14285a',0xd2263a,'pale','Ben Duckworth L,Harvey Brooks R,Phil Sallow R,Jos Butterfield R,Joe Rooke R,Jacob Bethune L,Sam Curnow L',
+  [['Joffrey Archdale',0,95,80,78],['Reece Topham',1,78,82,82],['Chris Wokeman',2,76,86,88],['Adeel Rashford',5,74,84,88],['Liam Dawes',6,78,84,70]]),
+ team('South Africa','RSA',0x0c7a43,0xffd23c,0x07492a,'#ffd23c',0xffd23c,'mixed','Quinton de Klerk L,Aiden Markham R,Temba Bavisa R,Hendrik Klausen R,David Millard L,Ryan Rickard L,Tristan Stubbing R',
+  [['Kagiso Rabothata',0,93,84,82],['Marco Jansberg',1,84,76,84],['Lungi Ngidane',2,78,80,82],['Tabrez Shamsudin',7,76,76,88],['Kesh Maharajan',6,78,90,78]]),
+ team('New Zealand','NZL',0x15181d,0xc9d1d9,0x15181d,'#ffffff',0x9fb4c4,'pale','Finn Allard R,Devon Conroy L,Kane Willerby R,Daryl Mitchum R,Ravi Rachindra L,Glen Phillipson R,Tim Lathom L',
+  [['Lockie Fergus',0,96,74,72],['Trent Boulden',1,80,88,92],['Matt Henley',2,80,88,84],['Ish Sodhani',5,74,76,84],['Mitch Santano',6,76,92,74]]),
+ team('Pakistan','PAK',0x2cb673,0x0b4f33,0x0b4f33,'#ffffff',0xd9f2e2,'south','Fakhir Zamani L,Saim Ayoubi L,Babar Azmat R,Rizwan Mahmud R,Salman Aghani R,Iftikar Anwar R,Hasan Nawab R',
+  [['Naseem Shahid',0,90,84,84],['Shaheen Afzali',1,88,84,94],['Abbas Faheem',2,72,90,86],['Shadab Khalil',5,78,78,80],['Nauman Alvi',6,74,86,82]]),
+ team('Sri Lanka','SRI',0x1c3f94,0xffc72c,0x122a66,'#ffc72c',0xffc72c,'south','Pathum Nissara R,Kusal Mendoza R,Charith Asalan L,Kamindu Mendira L,Dasun Shanara R,Avishka Fonsega R,Kusal Perez L',
+  [['Dushman Chamara',0,88,76,78],['Dilshan Madushan',1,78,80,86],['Matheesh Pathira',2,86,74,84],['Wanindu Hasarang',5,82,84,90],['Dunith Wellage',6,76,84,80]]),
+ team('West Indies','WI',0x7a1734,0xf2b632,0x4e0d20,'#f2b632',0xf2b632,'dark','Brandon Kingsley R,Evan Lewin L,Shai Hopeton R,Nick Pooranmal L,Shim Hetmore L,Rovman Powers R,Sherfane Rutherson L',
+  [['Alzarri Josephs',0,94,76,78],['Obed McCoyle',3,76,80,84],['Jayden Sealey',2,82,82,82],['Akeal Hosten',6,80,88,74],['Hayden Walshe',5,76,74,80]]),
+ team('Bangladesh','BAN',0x006a4e,0xe4303c,0x00442f,'#ff5a64',0xe4303c,'south','Tanzid Hasib L,Litton Dasgupta R,Najmul Shantir L,Towhid Hridan R,Mehidy Mirza R,Jaker Alim R,Soumya Sarkhel L',
+  [['Taskin Ahmadi',0,86,82,78],['Mustafiz Rahim',3,78,86,94],['Hasan Mahmoodi',2,78,80,82],['Rishad Hosseni',5,78,76,82],['Taijul Islami',6,74,90,84]]),
+ team('Zimbabwe','ZIM',0xd8232f,0xffd200,0x8c121b,'#ffd200',0xffd200,'mixed','Brian Bennard R,Craig Ervington L,Sean Willard L,Sikandar Razi R,Ryan Burleigh L,Tadiwa Marumba R,Wessley Madhara R',
+  [['Blessing Muzarani',0,86,80,80],['Richie Ngarwe',1,80,78,84],['Trevor Gwanda',2,76,76,78],['Brandon Mavuto',5,76,76,80],['Wellington Masaka',6,74,86,76]])
+]
+let mine=teams[0],foe=teams[1],kits={},shownKits=null
+// Repaint a player from the colours his model was made with, so any kit can follow any other.
+const MODEL_KIT={[0x0862dd]:'shirt',[0x46dafa]:'trim',[0xffb410]:'shirt',[0x115444]:'trim',[0x102348]:'helmet'}
+function paint(p,kit,tone){
+ const key=kit.id+'/'+tone;p.look=[kit,tone]
+ const to={};for(const name of ['shirt','trim','helmet'])to[name]=new T.Color(kit[name])
+ const skinTone=new T.Color(tone)
+ const walk=o=>{
+  if(o===p.bat||o===p.blade||o===p.number)return
+  const c=o.geometry?.attributes?.color
+  if(c&&o.userData.painted!==key){
+   o.userData.painted=key
+   const base=o.userData.base??=Uint32Array.from({length:c.count},(_,i)=>new T.Color(c.getX(i),c.getY(i),c.getZ(i)).getHex())
+   for(let i=0;i<c.count;i++){
+    const part=MODEL_KIT[base[i]],color=part?to[part]:o.isSkinnedMesh&&base[i]===SKIN?skinTone:null
+    if(color)c.setXYZ(i,color.r,color.g,color.b)
+   }
+   c.needsUpdate=true
+  }
+  o.children.forEach(walk)
+ }
+ walk(p)
+}
+const shirtNumbers=new Map
+function shirtNumber(text,kit){
+ const key=text+kit.number
+ if(!shirtNumbers.has(key)){
+  const m=label(text,null,kit.number,.83,.25,104).material
+  m.map.repeat.x=.3;m.map.offset.x=.35;m.transparent=true;shirtNumbers.set(key,m)
+ }
+ return shirtNumbers.get(key)
+}
+const apart=(a,b)=>Math.hypot((a>>16)-(b>>16),(a>>8&255)-(b>>8&255),(a&255)-(b&255))
+// Kits for the match. The other side changes if the two would look alike.
+function chooseKits(){
+ const kit=(side,shirt,trim=side.trim)=>({id:[side.code,shirt,trim].join(),shirt,trim,helmet:side.helmet,number:side.number,tones:side.tones})
+ const own=[mine.shirt,0x009987,0x9334e8][career.kit||0]
+ kits.mine=kit(mine,own);if(career.kit)kits.mine.number='#ffffff'
+ if(apart(own,foe.shirt)>=100)kits.foe=kit(foe,foe.shirt)
+ else kits.foe={...kit(foe,apart(own,foe.away)>=100?foe.away:0xf4f1e6,foe.shirt),number:'#13274a'}
+ // The umpire avoids both.
+ kits.umpire=[0xe53244,0x9ad4f5,0x3a3f4a,0xf0a03c].find(c=>apart(c,own)>=95&&apart(c,kits.foe.shirt)>=95)||0xe53244
+}
+// Put each side in its own colours: whoever is batting, and whoever is in the field.
+function dressSides(youBat){
+ chooseKits()
+ kits.bat=youBat?kits.mine:kits.foe;kits.field=youBat?kits.foe:kits.mine
+ for(const p of [man,...runners])paint(p,kits.bat,kits.bat.tones.includes(p.look?.[1])?p.look[1]:kits.bat.tones[0])
+ fieldPlayers.forEach((p,i)=>{paint(p,kits.field,kits.field.tones[i%5]);p.number.material=shirtNumber(String(12+i*3),kits.field)})
+ umpire.traverse(o=>{
+  const c=o.geometry?.attributes?.color;if(!c||o.userData.painted===kits.umpire)return
+  o.userData.painted=kits.umpire
+  const base=o.userData.base??=Uint32Array.from({length:c.count},(_,i)=>new T.Color(c.getX(i),c.getY(i),c.getZ(i)).getHex()),to=new T.Color(kits.umpire)
+  for(let i=0;i<c.count;i++)if(base[i]===0xe53244)c.setXYZ(i,to.r,to.g,to.b)
+  c.needsUpdate=true
+ })
+ shownKits=youBat
+}
 // Rotation that takes one direction and its bend direction to another pair.
 function turnTo(from,fromBend,to,toBend){
  const frame=(a,b)=>{const x=a.clone().normalize(),z=x.clone().cross(b).normalize();return new T.Matrix4().makeBasis(x,z.clone().cross(x),z)}
@@ -265,7 +352,7 @@ for(let z of [0,-20]){
  for(let a of [-1,1])box(S,white,0,.018,z+a*.65,3.2,.01,.045)
  for(let x of [-.13,0,.13]){const post=dress(box(S,0xeee1bc,x,.39,z+(z?-.65:.65),.04,.78,.04),'stump');if(!z)wickets3D.push(post)}
  const bail=dress(box(S,yellow,0,.79,z+(z?-.65:.65),.32,.04,.04),'bail');if(!z)wickets3D.push(bail)}
-function label(str,bg,fg,w,h,size=68){let a=document.createElement('canvas');a.width=512;a.height=128;let k=a.getContext('2d');k.fillStyle=bg;k.fillRect(0,0,512,128);k.fillStyle=fg;k.font='italic 1000 '+size+'px Arial';k.textAlign='center';k.fillText(str,256,64+size*.35);let tex=new T.CanvasTexture(a);tex.colorSpace=T.SRGBColorSpace;return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}))}
+function label(str,bg,fg,w,h,size=68){let a=document.createElement('canvas');a.width=512;a.height=128;let k=a.getContext('2d');if(bg){k.fillStyle=bg;k.fillRect(0,0,512,128)};k.fillStyle=fg;k.font='italic 1000 '+size+'px Arial';k.textAlign='center';k.fillText(str,256,64+size*.35);let tex=new T.CanvasTexture(a);tex.colorSpace=T.SRGBColorSpace;return new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex}))}
 let ads=[label('SUPER OVER','#13274a','#fff',9,1.25),label('SIX!','#d5ff35','#122648',9,1.25,96)]
 let crowd=new T.InstancedMesh(cube,new T.MeshBasicMaterial(),22000),n=0
 const terraces=[]
@@ -428,13 +515,13 @@ player(-7,7,yellow)
 player(0,0,yellow);player(0,0,yellow)
 for(let x of [-1,1])for(let [a,b] of [[4,4],[17,-3],[23,-9]])player(x*a,b,yellow).rotation.y=Math.PI
 player(.24,3.5,yellow)
-let bat=group(man,.44,1.04,-.34)
+let bat=group(man,.44,1.04,-.34);man.bat=bat
 // The flat face points down the pitch, along the line of the swing.
 const willow=group(bat);willow.rotation.y=-Math.PI/2
 box(willow,navy,0,-.185,0,.05,.31,.05);box(willow,0xf5ca86,0,-.64,0,.17,.62,.085);box(willow,0xfc5120,0,-.52,.045,.155,.22,.01)
 dress(willow,'bat')
 embody(man,'striker',{willow:bat})
-let striker,partner,reserve
+let striker,partner,reserve,foeBowler=''
 function batter(name,number,left=Math.random()<.5){
  return {name,number,hand:left?1:-1}
 }
@@ -450,10 +537,11 @@ function setLineup(){
  // Turn the guard round with the batting hand, so introductions never show a stale stance.
  if(man.swing)battingPose(0,0,0)
  man.number.scale.x=rigSide()
- man.number.material=shirts[striker.number]
+ const wear=(p,who)=>{if(!kits.bat)return;p.number.material=shirtNumber(battingNumbers[who.number],kits.bat);paint(p,kits.bat,kits.bat.tones[who.tone||0])}
+ wear(man,striker)
  runners.forEach((p,i)=>{
   const who=i?partner:striker
-  p.number.material=shirts[who.number]
+  wear(p,who)
   p.scale.x=who.hand;p.number.scale.x=who.hand
  })
  el('partner').textContent='Non-striker · '+partner.name
@@ -702,7 +790,7 @@ function opening(){
  document.body.className='opening'
  el('intro').hidden=false
  el('headline').textContent=target?'Chase '+target+' runs':'Set the target'
- el('subline').textContent=(target?'AI '+opponent+'/'+aiWickets+'   •   ':'')+'6 balls   •   2 wickets'
+ el('subline').textContent=mine.name+' v '+foe.name+(target?'   •   '+foe.code+' '+opponent+'/'+aiWickets:'')
  ring.visible=false
  guides.forEach(g=>g.visible=false)
  pacePose(-approachMs/1000,false)
@@ -727,7 +815,7 @@ function flyover(now){
   tvCam.position.set(4.6-(t-2.6)*.84,1.58,-22.7)
   tvCam.lookAt(bowler.position.x,1.32,bowler.position.z)
   el('headline').textContent=grounds[currentVenue]
-  el('subline').textContent='Opening delivery   •   Over '+round
+  el('subline').textContent=foeBowler+' to '+striker.name
  }
  tvCam.updateProjectionMatrix();show3D(tvCam)
 }
@@ -1103,7 +1191,7 @@ function scoreStrip(name,total,out,items){
  }).join('')+'</div></div>'
 }
 function scorecard(){
- el('totals').innerHTML=scoreStrip('You',runs,wickets,balls)+scoreStrip('AI',opponent,aiWickets,aiBalls)
+ el('totals').innerHTML=scoreStrip(mine.name,runs,wickets,balls)+scoreStrip(foe.name,opponent,aiWickets,aiBalls)
  const rows=lineup.map((player,index)=>{
   const faced=innings.filter(d=>d.player===player)
   const sum=faced.reduce((s,d)=>s+(d.result==='W'?0:d.result),0)
@@ -1113,19 +1201,19 @@ function scorecard(){
  }).join('')
  el('figures').innerHTML=rows
  el('aiTab').hidden=gameType!=='full'
- el('batHead').textContent='Your batting'
+ el('batHead').textContent=mine.name+' batting'
  el('aiTab').className=''
  el('aiTab').onclick=()=>{
   showWheel(false)
   el('cardTab').className='';el('aiTab').className='on'
-  el('batHead').textContent='AI batting'
+  el('batHead').textContent=foe.name+' batting'
   el('figures').innerHTML=squad.map(p=>{
    const faced=aiLog.filter(o=>o.batter===p.name)
    const status=faced.find(o=>o.reason)?.reason||(p.faced?'Not out':'Did not face')
    return '<tr><th>'+p.name+'<span>'+status+'</span></th><td>'+p.score+'</td><td>'+p.faced+'</td><td>'+faced.filter(o=>o.result===4).length+'</td><td>'+faced.filter(o=>o.result===6).length+'</td><td>'+(p.faced?(p.score*100/p.faced).toFixed(1):'–')+'</td></tr>'
   }).join('')
  }
- el('cardTab').onclick=()=>{el('figures').innerHTML=rows;el('batHead').textContent='Your batting';showWheel(false)}
+ el('cardTab').onclick=()=>{el('figures').innerHTML=rows;el('batHead').textContent=mine.name+' batting';showWheel(false)}
  el('ballList').innerHTML=innings.map((d,i)=>'<button data-ball="'+i+'">'+(i+1)+' · '+d.player.name+' <span style="color:'+shotColor[d.result]+'">'+d.result+'</span></button>').join('')
  drawWheel(-1);showWheel(false)
 }
@@ -1346,13 +1434,13 @@ function begin(n,batFirst,actual){
  toss.close()
  document.body.className='waiting'
  clearEnding();signal()
- striker=batter('Vaibav Suryavanshi',0,true)
- partner=batter('Siddarth A',1)
- reserve=batter('Kabir Sen',2)
+ ;[striker,partner,reserve]=mine.batters.slice(0,3).map((p,i)=>({...batter(p.name,i,p.left),tone:i}))
+ foeBowler=foe.bowlers[Math.floor(Math.random()*foe.bowlers.length)].name
+ dressSides(true)
  innings=[];lineup=[striker,partner,reserve]
  modal.close();round=n;shot=null;last=null;tied=false;runs=wickets=0;balls=[];freeHit=false
  opponent=batFirst?null:actual??simulate();target=opponent===null?null:opponent+1
- el('goal').textContent=target?'AI '+opponent+'/'+aiWickets+' · TARGET':'ROUND';el('target').textContent=target||n
+ el('goal').textContent=target?foe.code+' '+opponent+'/'+aiWickets+' · TARGET':'ROUND';el('target').textContent=target||n
  bag=[0,1,2,3,1,2].map((k,i)=>[k,i%3-1,i===4])
  for(let i=5;i>0;i--){let j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]]}
  ready();shift(0);stance(false);select(false);choose(0);if(gameType!=='nets')opening()
@@ -1380,7 +1468,7 @@ function restart(){
  function flip(call){
   const result=Math.random()<.5?0:1
   const won=(call===result)===youCall
-  const called=(youCall?'You called ':'AI called ')+sides[call]
+  const called=(youCall?'You called ':foe.name+' called ')+sides[call]
   tossOptions(called,'The coin is in the air…','Flipping…',null)
   coin.style.setProperty('--land',result?'1620deg':'1440deg')
   if(!reduced?.matches)coin.className='flipping'
@@ -1390,11 +1478,11 @@ function restart(){
    tone(880,.11)
    const detail=called+' · '+sides[result]+' landed'
    if(won){
-    tossOptions('You won the toss',detail+'. Set a target or chase the AI score.',
+    tossOptions('You won the toss',detail+'. Set a target or chase theirs.',
      'Bat first',()=>startRound(1,true),'Bat second',()=>startRound(1,false))
    }else{
     const batFirst=Math.random()<.5
-    tossOptions('AI won the toss',detail+'. AI chose to bat '+(batFirst?'second.':'first.'),
+    tossOptions(foe.name+' won the toss',detail+'. They chose to bat '+(batFirst?'second.':'first.'),
      batFirst?'Bat first · Set a target':'Bat second · Chase',()=>startRound(1,batFirst))
    }
   },reduced?.matches?50:1250)
@@ -1402,7 +1490,7 @@ function restart(){
  if(youCall)tossOptions('Your call','Pick a side. The winner chooses who bats first.','Heads',()=>flip(0),'Tails',()=>flip(1))
  else{
   const call=Math.random()<.5?0:1
-  tossOptions('AI calls '+sides[call],'You have '+sides[1-call]+'. The winner chooses who bats first.','Flip coin',()=>flip(call))
+  tossOptions(foe.name+' calls '+sides[call],'You have '+sides[1-call]+'. The winner chooses who bats first.','Flip coin',()=>flip(call))
  }
  toss.showModal()
 }
@@ -1415,11 +1503,11 @@ function popup(end){
  tied=runs===opponent
  }
  el('title').textContent=end?(tied?'Scores level':runs>opponent?'You win!':'You lose'):'Super Over'
- el('info').textContent=end?'Super Over '+round+' · You '+runs+'/'+wickets+' in '+legalBalls()+' balls · AI '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Tap Broadcast or Arcade between balls to switch views (V). Chase the target or set a score to defend. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Move along the crease with Q/E or tap a dot before Play Ball. Match the green marker to the red bounce line for full reach. Three or more steps away risks a miss. Open Field (M) and drag to set aim. Tap the mode button to switch. In Swipe mode drag on the pitch or Swipe pad in the shot direction and release in green. Faster swipes add power. Classic uses A/S/D or the map for aim, then tap Swing. Space uses your current aim. Before starting each ball, choose Front foot (F) for full balls and yorkers or Back foot (B) for bouncers to widen the green zone. Either works for good length. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
+ el('info').textContent=end?'Super Over '+round+' · '+mine.name+' '+runs+'/'+wickets+' in '+legalBalls()+' balls · '+foe.name+' '+opponent+'/'+aiWickets+'. '+(tied?'Another Super Over. You bat '+(target?'first.':'second.'):''):'Tap Broadcast or Arcade between balls to switch views (V). Chase the target or set a score to defend. Each innings ends after six balls or two wickets. Ties reverse the batting order for another Super Over. Move along the crease with Q/E or tap a dot before Play Ball. Match the green marker to the red bounce line for full reach. Three or more steps away risks a miss. Open Field (M) and drag to set aim. Tap the mode button to switch. In Swipe mode drag on the pitch or Swipe pad in the shot direction and release in green. Faster swipes add power. Classic uses A/S/D or the map for aim, then tap Swing. Space uses your current aim. Before starting each ball, choose Front foot (F) for full balls and yorkers or Back foot (B) for bouncers to widen the green zone. Either works for good length. Keep yorkers grounded and loft bouncers. Slower balls take longer. Press Space to start, then swing in green.'
  modal.className=end?'results':''
  el('postgame').hidden=!end
  if(end){
-  el('info').textContent='Super Over '+round+' · '+(tied?'Level scores. You bat '+(target?'first':'second')+' next.':(runs>opponent?'You':'AI')+' won by '+((runs>opponent)===Boolean(target)?(2-(runs>opponent?wickets:aiWickets))+' wicket'+((runs>opponent?wickets:aiWickets)===1?'':'s'):Math.abs(runs-opponent)+' run'+(Math.abs(runs-opponent)===1?'':'s')))
+  el('info').textContent='Super Over '+round+' · '+(tied?'Level scores. You bat '+(target?'first':'second')+' next.':(runs>opponent?mine:foe).name+' won by '+((runs>opponent)===Boolean(target)?(2-(runs>opponent?wickets:aiWickets))+' wicket'+((runs>opponent?wickets:aiWickets)===1?'':'s'):Math.abs(runs-opponent)+' run'+(Math.abs(runs-opponent)===1?'':'s')))
   if(tied&&gameType==='bat')el('info').textContent='Scores level · Start another chase'
   scorecard();ending()
   if(!tied)recordMatch()
@@ -1446,8 +1534,7 @@ const runners=[-1,1].map(side=>{
  p.arms[1].rotation.x=.55;p.blade=blade
  return p
 })
-const shirts=[man.number.material,runners[1].number.material,label('31','#0953be','white',.83,.25,104).material]
-shirts[2].map.repeat.x=.3;shirts[2].map.offset.x=.35
+const battingNumbers=['07','18','31']
 const banner=el('announcement'),skip=el('skip')
 let replayLength,announced,actors=[],sounds=[],recent=[],stamp=0
 function effects(now){
@@ -1758,9 +1845,10 @@ function fielderRun(p,x,z,q,plan,face){
  const start=REACT+plan.delay,end=start+plan.time
  sprint(p,done,speed)
  p.position.x=from.x+dx*k;p.position.z=from.z+dz*k
- const watch=mixAngle(Math.atan2(from.x-man.position.x,from.z-man.position.z),face,smooth(q,0,.35))
- const away=plan.d>1.2?smooth(q,start-.1,start+.18)*(1-smooth(q,end-.32,end)):0
- p.rotation.set(0,mixAngle(watch,Math.atan2(-dx,-dz),away),0,'YXZ')
+ // Turn from the batter to the way he runs, then to the ball. Each turn takes the short way round.
+ const watch=Math.atan2(from.x-man.position.x,from.z-man.position.z),way=Math.atan2(-dx,-dz)
+ const y=plan.d>1.2?watch+mixAngle(0,way-watch,1)*smooth(q,start-.1,start+.18)+mixAngle(0,face-way,1)*smooth(q,end-.32,end):mixAngle(watch,face,smooth(q,0,.35))
+ p.rotation.set(0,y,0,'YXZ')
 }
 // Down to the ball at time A, then up and through the throw. Returns the moment it leaves his hand.
 function gatherAndThrow(p,q,A){
@@ -1880,7 +1968,7 @@ function playReplay(q){
    fielderRun(p,x,z,q,plan,across)
    if(slide){
     p.position.y=slide*.36;p.lean*=1-slide
-    p.rotation.y=mixAngle(p.rotation.y,across,slide);p.rotation.x=-1.48*slide
+    p.rotation.y=mixAngle(Math.atan2(from.x-x,from.z-z),across,slide);p.rotation.x=-1.48*slide
     for(const arm of p.arms){arm.fore.rotation.x*=1-slide;arm.rotation.x+=(PI-arm.rotation.x)*slide}
    }
    p.children[0].visible=slide===0
@@ -2179,7 +2267,7 @@ function clearMatch(){
 function mainMenu(){
  if(!held)clearMatch()
  document.body.className='menu'
- const choices=[['Full Super Over','Toss, bat and bowl. Play both innings.'],['Batting Challenge','Chase a simulated score in six balls.'],['Bowling Challenge','Defend a score against three AI batters.'],['Practice','Unlimited batting or bowling drills.']]
+ const choices=[['Full Super Over','Toss, bat and bowl. Play both innings.'],['Batting Challenge','Chase a simulated score in six balls.'],['Bowling Challenge','Defend a score against three of their batters.'],['Practice','Unlimited batting or bowling drills.']]
  panel('PLAY',held?'Match paused':'Choose your match',(held?'<button class="primary resume" data-do="8">Resume match</button><p>Starting another match ends this one.</p>':'')+'<div class="cards">'+choices.map(([name,desc],i)=>'<button data-do="'+(i+3)+'" class="'+(!i&&!held?'primary':'')+'">'+name+'<span>'+desc+'</span></button>').join('')+'</div><button class="howTo" data-do="7">How to play · '+(touchDefault?'Swipe':'Classic')+' by default</button>',[
  ['Career · '+career.xp+' XP',showCareer],['Stadium',groundMenu],['Title screen',()=>location.reload()]])
  const choose=hub.onclick
@@ -2187,23 +2275,16 @@ function mainMenu(){
   const b=e.target.closest('[data-do]')
   if(b&&+b.dataset.do===8)return resumeMatch()
   if(b&&+b.dataset.do===7)return tutorial()
-  if(b&&+b.dataset.do>=3)launchMode(['full','bat','bowl','practice'][+b.dataset.do-3])
+  if(b&&+b.dataset.do===6)launchMode('practice')
+  else if(b&&+b.dataset.do>=3)chooseTeams(['full','bat','bowl'][+b.dataset.do-3])
   else choose(e)
  }
 }
 function showCareer(){
- panel('ON THIS DEVICE','Career','<p class="scoreLine">'+career.wins+' wins · '+career.games+' matches · '+career.xp+' XP</p><p>'+career.runs+' runs · '+career.wickets+' wickets · Best '+career.best+' · Win streak '+career.streak+'</p><p>Strike rate '+(career.faced?100*career.runs/career.faced:0).toFixed(1)+' · '+career.fours+' fours · '+career.sixes+' sixes<br>Economy '+(career.bowled?6*career.conceded/career.bowled:0).toFixed(2)+' · '+career.dots+' dot balls</p><p>'+ (career.badges.join(' · ')||'Win your first match to earn a badge.')+'</p><p>Jersey colours unlock at 100 and 250 XP.</p>'+selectBox('kit','Batting jersey',['Royal blue',...(career.xp>=100?['Teal']:[]),...(career.xp>=250?['Violet']:[])],career.kit||0),[['Save & return',()=>{career.kit=el('kit').selectedIndex;saveCareer();applyKit();mainMenu()},true]])
+ panel('ON THIS DEVICE','Career','<p class="scoreLine">'+career.wins+' wins · '+career.games+' matches · '+career.xp+' XP</p><p>'+career.runs+' runs · '+career.wickets+' wickets · Best '+career.best+' · Win streak '+career.streak+'</p><p>Strike rate '+(career.faced?100*career.runs/career.faced:0).toFixed(1)+' · '+career.fours+' fours · '+career.sixes+' sixes<br>Economy '+(career.bowled?6*career.conceded/career.bowled:0).toFixed(2)+' · '+career.dots+' dot balls</p><p>'+ (career.badges.join(' · ')||'Win your first match to earn a badge.')+'</p><p>Jersey colours unlock at 100 and 250 XP.</p>'+selectBox('kit','Batting jersey',['Team colours',...(career.xp>=100?['Teal']:[]),...(career.xp>=250?['Violet']:[])],career.kit||0),[['Save & return',()=>{career.kit=el('kit').selectedIndex;saveCareer();applyKit();mainMenu()},true]])
 }
-function applyKit(){
- const color=[blue,0x009987,0x9334e8][career.kit||0]
- for(const p of [man,...runners])p.traverse(o=>{
-  const attr=o.geometry?.attributes?.color
-  if(!attr)return
-  const c=new T.Color(color)
-  for(let i=0;i<attr.count;i++)if([blue,0x009987,0x9334e8].includes(new T.Color(attr.getX(i),attr.getY(i),attr.getZ(i)).getHex()))attr.setXYZ(i,c.r,c.g,c.b)
-  attr.needsUpdate=true
- })
-}
+// A colour unlocked in the career replaces your shirt, whichever team you pick.
+function applyKit(){dressSides(shownKits??true)}
 function saveCareer(){try{localStorage.setItem('superOverCareer',JSON.stringify(career))}catch{}}
 function recordMatch(){
  const win=runs>opponent
@@ -2233,6 +2314,34 @@ function awards(){
  return (top?.[1]?'Top bat '+top.join(' · ')+' · ':'')+'+'+(runs>opponent?50:20)+' XP'
 }
 el('home').onclick=()=>state==='end'?mainMenu():leaveMatch()
+// Which side to play for, asked after a mode is chosen. Play again keeps both teams.
+let teamPick={mine:0,foe:-1}
+try{const saved=JSON.parse(localStorage.getItem('superOverTeams'));if(teams[saved?.mine]&&(saved.foe===-1||teams[saved.foe]))teamPick={mine:saved.mine,foe:saved.foe}}catch{}
+const hex=n=>'#'+n.toString(16).padStart(6,'0')
+const jersey=t=>'<svg viewBox="0 0 40 34" aria-hidden="true"><path d="M13 2 L2 8 L6 16 L10 14 V32 H30 V14 L34 16 L38 8 L27 2 Q20 8 13 2Z" style="fill:'+hex(t.shirt)+';stroke:#ffffff66;stroke-width:.8"/><path d="M13 2 Q20 8 27 2 L25 1 Q20 5 15 1Z M2 8 L6 16 L8 15 L4.4 6.8Z M38 8 L34 16 L32 15 L35.6 6.8Z" style="fill:'+hex(t.trim)+';stroke:none"/></svg>'
+function chooseTeams(type){
+ const show=()=>chooseTeams(type)
+ panel('TEAMS','Pick your team','<div class="teams">'+teams.map((t,i)=>'<button data-team="'+i+'" aria-pressed="'+(i===teamPick.mine)+'">'+jersey(t)+'<span>'+t.name+'</span></button>').join('')+'</div>'+
+  selectBox('foeTeam','Opposition',['Surprise me',...teams.filter((_,i)=>i!==teamPick.mine).map(t=>t.name)],teamPick.foe<0?0:1+teamPick.foe-(teamPick.foe>teamPick.mine?1:0)),[['Continue',()=>{
+   keep()
+   try{localStorage.setItem('superOverTeams',JSON.stringify(teamPick))}catch{}
+   dropMatch()
+   mine=teams[teamPick.mine]
+   const others=teams.filter(t=>t!==mine)
+   foe=teams[teamPick.foe]||others[Math.floor(Math.random()*others.length)]
+   launchMode(type)
+  },true],['Back',()=>{keep();mainMenu()}]])
+ // The list leaves out your own team, so its positions shift by one after it.
+ function keep(){const n=el('foeTeam').selectedIndex-1;teamPick.foe=n<0?-1:n+(n>=teamPick.mine?1:0)}
+ const press=hub.onclick
+ hub.onclick=e=>{
+  const card=e.target.closest('[data-team]')?.dataset.team
+  if(card===undefined)return press(e)
+  keep();teamPick.mine=+card
+  if(teamPick.foe===teamPick.mine)teamPick.foe=-1
+  const y=hub.scrollTop;show();hub.scrollTop=y
+ }
+}
 function launchMode(type){
  dropMatch()
  if(bowling)bowling.destroy()
@@ -2257,16 +2366,17 @@ function startRound(n,first){
 }
 function interval(who,total,out,seq,next){
  state='interval'
- panel('INNINGS BREAK',who+' · '+total+'/'+out,'<div class="series">'+seq.map(v=>'<b>'+v+'</b>').join('')+'</div><p class="scoreLine">'+(who==='You'?'Defend '+total+' runs':'Chase '+(total+1)+' runs')+'</p><p>Six legal deliveries · Two wickets</p>',[[who==='You'?'Choose bowler':'Start chase',()=>{closeHub();next()},true],['Menu',()=>leaveMatch(()=>interval(who,total,out,seq,next))]])
+ panel('INNINGS BREAK',(who==='You'?mine:foe).name+' · '+total+'/'+out,'<div class="series">'+seq.map(v=>'<b>'+v+'</b>').join('')+'</div><p class="scoreLine">'+(who==='You'?'Defend '+total+' runs':'Chase '+(total+1)+' runs')+'</p><p>Six legal deliveries · Two wickets</p>',[[who==='You'?'Choose bowler':'Start chase',()=>{closeHub();next()},true],['Menu',()=>leaveMatch(()=>interval(who,total,out,seq,next))]])
 }
-const names=['Aarav Sharma','Kabir Singh','Rohan Patel','Ashwin Rao','David Cole','Sam Miles','Rehan Ali','Tom Grey','Arun Nair','Eli Brooks','Dev Shah','Leo Ward','Ayaan Khan','Jay Desai','Ravi Sen','James Fox','Neil Das','Liam Reed','Karan Roy','Tariq Ahmed','Adam Lee','Adil Mir','Will King','Kunal Jain']
 const roles=['Power hitter','Finisher','Technician','Spin specialist','Pace specialist','Unorthodox','Stroke maker']
+// The other side picks three of its seven batters. India's openers always play.
 function roster(){
- const pool=names.map((name,i)=>({...batter(name,0,i%3===1||i%7===2),role:roles[i%7],power:70+i*11%25,pace:i%7===4?96:64+i*13%29,spin:i%7===3?96:62+i*7%31,form:Math.floor(Math.random()*3)-1,zone:[-1,1,.25,-1.6,1.4,2.3,-.55][i%7],score:0,faced:0,confidence:0}))
- return [0,1,2].map(i=>({...pool.splice(Math.floor(Math.random()*pool.length),1)[0],number:i}))
+ const k=teams.indexOf(foe)*5,pool=foe.batters.map((p,n)=>{const i=n+k;return {...batter(p.name,0,p.left),tone:n%5,role:roles[i%7],power:70+i*11%25,pace:i%7===4?96:64+i*13%29,spin:i%7===3?96:62+i*7%31,form:Math.floor(Math.random()*3)-1,zone:[-1,1,.25,-1.6,1.4,2.3,-.55][i%7],score:0,faced:0,confidence:0}})
+ const order=foe.code==='IND'?[0,1,2+Math.floor(Math.random()*5)]:pool.map((_,n)=>[Math.random(),n]).sort((a,b)=>a[0]-b[0]).slice(0,3).map(v=>v[1]).sort((a,b)=>a-b)
+ return order.map((n,i)=>({...pool[n],number:i}))
 }
 function scouting(p){
- return '<p><b>'+p.name+'</b> · '+(p.hand===1?'LHB':'RHB')+' · '+p.role+' · '+['Cold','Steady','In form'][p.form+1]+'<br>Power '+p.power+' · Pace '+p.pace+' · Spin '+p.spin+' · Favors '+(Math.abs(p.zone)<.5?'straight':p.zone>0?'leg side':'off side')+'<br>Try '+(p.spin<p.pace?'spin and changes of flight':'pace and wide yorkers')+'.</p>'
+ return '<p><b>'+p.name+'</b> '+(p.hand===1?'LHB':'RHB')+' · '+p.role+' · '+['Cold','Steady','In form'][p.form+1]+'<br>Power '+p.power+' · Pace '+p.pace+' · Spin '+p.spin+' · Favors '+(Math.abs(p.zone)<.5?'straight':p.zone>0?'leg side':'off side')+'<br>Try '+(p.spin<p.pace?'spin and changes of flight':'pace and wide yorkers')+'.</p>'
 }
 function scoutWheel(player){
  const a=player.zone*rigSide(),p=(t,r)=>[50+r*Math.sin(t),40+r*Math.cos(t)].join(' ')
@@ -2276,30 +2386,59 @@ function scoutWheel(player){
 function startBowling(chase){
  document.body.className='menu';state='selection';freeHit=false;opponent=aiWickets=0;aiBalls=[];aiLog=[]
  defence=chase;target=null;specialOut=''
- squad=roster();striker=squad[0];partner=squad[1];reserve=squad[2]
- session={arm:0,kind:0,cap:0,pick:0,preset:0,changes:0,custom:null,spin:0}
+ squad=roster();striker=squad[0];partner=squad[1];reserve=squad[2];dressSides(false)
+ session={arm:0,kind:0,cap:0,pick:null,bowler:null,preset:0,changes:0,custom:null,spin:0}
  showLineup()
 }
 // The other side's batters. Reopened by Back from the bowler screen.
 function showLineup(){
  const drill=gameType==='drill',chase=defence
- panel(el('venueName').textContent+' · '+(drill?'PRACTICE':chase?'DEFEND '+(chase-1):'FIRST INNINGS'),drill?'Target practice':'Opposition lineup',drill?'<p>Hit the stumps. Test a new release or switch bowlers at any time.</p>':squad.map(scouting).join(''),[['Choose bowler',chooseBowler,true],['Menu',()=>leaveMatch(showLineup)]])
+ panel(el('venueName').textContent+' · '+(drill?'PRACTICE':chase?'DEFEND '+(chase-1):'FIRST INNINGS'),drill?'Target practice':foe.name+' batters',drill?'<p>Hit the stumps. Test a new release or switch bowlers at any time.</p>':squad.map(scouting).join(''),[['Choose bowler',chooseBowler,true],['Menu',()=>leaveMatch(showLineup)]])
+}
+// How each bowler suits the three batters named, from the same numbers the match uses: how well each
+// batter plays that kind of bowling, then the bowler's own speed, control and movement.
+function rateBowlers(list,batters){
+ const weights=[1,1,.6],scores=list.map(b=>{
+  const kind=styles[b.style][2],weak=batters.reduce((n,p,i)=>n+weights[i]*(100-(kind===2?p.spin:p.pace)),0)/2.6
+  return weak*.51+(b.pace-75)*.08+(b.control-75)*.12+(b.movement-75)*.08
+ })
+ const best=Math.max(...scores),spread=Math.max(4,best-Math.min(...scores))
+ return scores.map(v=>Math.max(1,Math.round(5-4*(best-v)/spread)))
+}
+const speeds=b=>{const kind=styles[b.style][2]+styles[b.style][3],shift=Math.round((b.pace-75)*.3);return [[130,145],[100,120],[75,90],[70,85]][kind].map(v=>v+shift)}
+function bowlerCard(b,i,stars){
+ const kind=styles[b.style][2],targets=stars?squad.filter(p=>(kind===2?p.spin-p.pace:p.pace-p.spin)<=-6).map(p=>p.name.split(' ').at(-1)):[]
+ return '<button data-bowler="'+i+'" aria-pressed="'+(session.pick===i)+'"><b>'+b.name+(stars?'<i aria-label="'+stars+' out of 5 stars">'+'★'.repeat(stars)+'<u>'+'★'.repeat(5-stars)+'</u></i>':'')+'</b><span>'+styles[b.style][0]+' · '+speeds(b).join('–')+' km/h</span><span>Control '+b.control+' · Movement '+b.movement+' · Econ '+(10.4-(b.control+b.movement)/48).toFixed(1)+' · '+(18+(b.control*3+b.movement*5)%67)+' wkts</span>'+(targets.length?'<em>Suits '+targets.join(' and ')+'</em>':'')+'</button>'
 }
 function chooseBowler(){
- const drill=gameType==='drill'
- panel('TEAM SETUP','Choose your bowler',selectBox('profile','Bowler preset',['Express right','Left-arm quick','Swing specialist','Left-arm medium','Off-spinner','Leg-spinner','Left-arm orthodox','Left-arm wrist spin','Advanced · Custom'],session.pick)+
- '<div class="cards" id="customKit">'+selectBox('customArm','Bowling arm',['Right','Left'])+selectBox('customStyle','Style',['Fast','Medium','Finger spin','Wrist spin'])+'</div>'+
+ const drill=gameType==='drill',list=mine.bowlers,stars=drill?[]:rateBowlers(list,squad)
+ // Start on the best match for these batters.
+ session.pick??=drill?0:stars.indexOf(Math.max(...stars))
+ panel(mine.name.toUpperCase(),'Choose your bowler',(drill?'':'<p>Facing '+squad.map(p=>p.name+' ('+(p.hand===1?'L':'R')+')').join(', ')+'. Stars show who suits them best.</p>')+
+ '<div class="bowlers">'+list.map((b,i)=>bowlerCard(b,i,stars[i])).join('')+'<button data-bowler="'+list.length+'" aria-pressed="'+(session.pick===list.length)+'"><b>Custom bowler</b><span>Choose the arm and style yourself. Average ratings.</span></button></div>'+
+ '<div class="cards" id="customKit">'+selectBox('customArm','Bowling arm',['Right','Left'],session.arm)+selectBox('customStyle','Style',['Fast','Medium','Finger spin','Wrist spin'],session.kind+session.spin)+'</div>'+
  (drill?'':selectBox('captain','Captaincy',['Aggressive · Adapt every ball','Balanced · Two field changes','Advanced · Manual field'],session.cap)+'<p>Initial placement and mirroring for a new hand are free.</p>'),[['Continue',()=>{
- const i=el('profile').selectedIndex,custom=i===8
- session.arm=custom?el('customArm').selectedIndex:+[1,3,6,7].includes(i)
- const k=custom?el('customStyle').selectedIndex:[0,0,1,1,2,3,2,3][i]
- session.kind=Math.min(k,2);session.spin=+(k===3);session.cap=drill?2:el('captain').selectedIndex;session.preset=session.cap===0?1:0
+ keep()
+ const b=list[session.pick]||null
+ session.bowler=b
+ if(b){const [,arm,kind,spin]=styles[b.style];Object.assign(session,{arm,kind,spin})}
+ if(drill)session.cap=2
+ session.preset=session.cap===0?1:0
  closeHub();bowling=makeBowling();bowling.start()
  },true],['Back',()=>{keep();showLineup()}],['Menu',()=>{keep();leaveMatch(chooseBowler)}]])
  // Choices survive a look at the batters.
- function keep(){session.pick=el('profile').selectedIndex;if(!drill)session.cap=el('captain').selectedIndex}
- el('customKit').hidden=session.pick!==8
- el('profile').onchange=()=>el('customKit').hidden=el('profile').selectedIndex!==8
+ function keep(){
+  if(!drill)session.cap=el('captain').selectedIndex
+  if(session.pick===list.length){const k=el('customStyle').selectedIndex;session.arm=el('customArm').selectedIndex;session.kind=Math.min(k,2);session.spin=+(k===3)}
+ }
+ el('customKit').hidden=session.pick!==list.length
+ const press=hub.onclick
+ hub.onclick=e=>{
+  const card=e.target.closest('[data-bowler]')?.dataset.bowler
+  if(card===undefined)return press(e)
+  keep();session.pick=+card
+  const y=hub.scrollTop;chooseBowler();hub.scrollTop=y
+ }
 }
 function endBowling(){
  bowling.destroy();specialOut='';state='end'
@@ -2308,7 +2447,7 @@ function endBowling(){
   tied=runs===opponent
   if(!tied)recordMatch()
   ending()
-  panel('BOWLING CHALLENGE',tied?'Scores level':runs>opponent?'You win!':'You lose','<p class="scoreLine">You '+runs+'/'+wickets+' · AI '+opponent+'/'+aiWickets+'</p><div class="series">'+aiBalls.map(v=>'<b>'+v+'</b>').join('')+'</div><p>'+(tied?'Level scores':awards())+'</p>'+squad.map(p=>'<p>'+p.name+' · '+p.score+' ('+p.faced+')</p>').join(''),[['Play again',()=>launchMode('bowl'),true],['Menu',mainMenu]])
+  panel('BOWLING CHALLENGE',tied?'Scores level':runs>opponent?'You win!':'You lose','<p class="scoreLine">'+mine.name+' '+runs+'/'+wickets+' · '+foe.name+' '+opponent+'/'+aiWickets+'</p><div class="series">'+aiBalls.map(v=>'<b>'+v+'</b>').join('')+'</div><p>'+(tied?'Level scores':awards())+'</p>'+squad.map(p=>'<p>'+p.name+' · '+p.score+' ('+p.faced+')</p>').join(''),[['Play again',()=>launchMode('bowl'),true],['Menu',mainMenu]])
  }else popup(true)
 }
 // Captain board in metres from the striker. Mirror only at the display boundary.
@@ -2550,7 +2689,7 @@ function bowlReplay(o,outcome){
  banner.textContent=reason?reason.toUpperCase()+'!':banner.textContent
  el('score').textContent=opponent+'/'+aiWickets
  el('left').textContent=6-aiLog.filter(s=>!s.extra).length
- el('target').textContent=defence||'–';el('goal').textContent=defence?'AI TARGET':'AI BATTING'
+ el('target').textContent=defence||'–';el('goal').textContent=foe.code+(defence?' TARGET':' BATTING')
  el('dots').innerHTML=aiLog.slice(-6).map(v=>'<i>'+v.result+'</i>').join('')
 }
 function makeBowling(){
@@ -2589,7 +2728,10 @@ const inward=()=>drill?-1:-rigSide()
 // Min, natural low/high, max for speed and revolutions.
 const profiles=[[80,130,145,160,400,800,1200,1800],[70,100,120,130,400,900,1400,2000],
  [60,75,90,110,800,1600,2200,2800],[60,70,85,105,800,1800,2500,3200]]
-const [min,lo,hi,max,minR,loR,hiR,maxR]=profiles[style()+session.spin]
+// The chosen bowler's own speed, control and movement. 75 is average.
+const skill=session.bowler||{pace:75,control:75,movement:75},quick=Math.round((skill.pace-75)*.3)
+const steady=1+(skill.control-75)*.007,lively=1+(skill.movement-75)*.009
+const [min,lo,hi,max,minR,loR,hiR,maxR]=profiles[style()+session.spin].map((v,i)=>i&&i<4?v+quick:v)
 const slider=$('speed'),leather=$('leather')
 let rpm=(loR+hiR)/2,runMs=2200,drag=null
 const risk=(n,a,b,c,d)=>Math.max(0,(b-n)/(b-a),(n-c)/(d-c))
@@ -2667,7 +2809,7 @@ function target(){
 function stats(){
  const count=log.filter(v=>!v.extra).length
  $('score').innerHTML=drill?log.length+' deliveries · '+log.filter(v=>v.hit).length+' hits':
-  '<b>AI '+opponent+'/'+aiWickets+'</b> · '+(6-count)+' left'+(defence?' · Need '+Math.max(0,defence-opponent):' · Setting target')+(freeHit?' · FREE HIT':'')
+  '<b>'+foe.code+' '+opponent+'/'+aiWickets+'</b> · '+(6-count)+' left'+(defence?' · Need '+Math.max(0,defence-opponent):' · Setting target')+(freeHit?' · FREE HIT':'')
  return count
 }
 function lineupForBall(){
@@ -2743,6 +2885,7 @@ function beginRun(now){
  unlock();bouncedAt=false;swings=-1;phase='run';aimID=null;startTime=now;goal=.68+Math.random()*.15
  approachMs=goal*runMs
  width=mode.selectedIndex===1?.07-(goal-.68)*.19:.065
+ width*=steady
  showSetup(false)
  drag=null;$('lab').hidden=true
  $('drawer').hidden=$('read').hidden=true;$('bar').hidden=false
@@ -2768,8 +2911,8 @@ function calculate(t,drift,curve){
  // batter, so an inswinger always comes in to him. Spin and cutters are named for the bowling arm:
  // a right-armer's off break turns left to right. A left-armer is the mirror image.
  const into=inward()
- const bend=((k===2?[.1,-.1,0,-.14,0,0][v]*hand:v===1?.36*into:v===2?-.36*into:[0,0,0,-.08,0,.06][v]*hand)+curve*.46)*Math.sqrt(rev)
- const turn=(k===2?[-.13,.13,0,-.115,0,0]:k===1?[0,0,0,0,-.085,.085]:[0,0,0,0,-.055,.04])[v]*hand*rev
+ const bend=((k===2?[.1,-.1,0,-.14,0,0][v]*hand:v===1?.36*into:v===2?-.36*into:[0,0,0,-.08,0,.06][v]*hand)+curve*.46)*Math.sqrt(rev)*lively
+ const turn=(k===2?[-.13,.13,0,-.115,0,0]:k===1?[0,0,0,0,-.085,.085]:[0,0,0,0,-.055,.04])[v]*hand*rev*lively
  const timed=inGreen(t)
  const miss=isSwipe()&&!isNoBall(t)&&!timed
  const error=miss?Math.sign(err)*Math.min(1.8,.4+.32*(Math.abs(err)-1)):err
@@ -3161,5 +3304,5 @@ function driftSky(now){
  skyClouds.forEach((c,i)=>{if(!reduced?.matches)c.position.x=c.userData.origin+6*Math.sin(now*.00013+i)})
 }
 chooseGround()
-if(career.kit)applyKit()
+dressSides(true)
 loadModels()

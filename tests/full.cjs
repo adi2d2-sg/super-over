@@ -105,9 +105,10 @@ for(const first of [false,true]){
  mainMenu()
 }
 launchMode('bowl');bowlOver();ok(hub.open)
+mine={...mine,bowlers:styles.map(([name],style)=>({name,style,pace:75,control:75,movement:75}))} // Average ratings.
 for(const [profile,low,high] of [[0,80,160],[3,70,130],[4,60,110],[5,60,105]]){
  innerWidth=profile%2?844:390;innerHeight=profile%2?390:844
- launchMode('practice');click(1);el('profile').selectedIndex=profile;click(0);click(0);frame(clock)
+ launchMode('practice');click(1);click(0);session.pick=profile;click(0);frame(clock)
  const grip=el('bLeather'),pace=el('bSpeed'),meter=el('bBar').style
  ok(!el('bLab').hidden);ok.equal(pace.min,low);ok.equal(pace.max,high)
  ok.equal(meter['--run-ms'],2200)
@@ -128,7 +129,7 @@ for(const [profile,low,high] of [[0,80,160],[3,70,130],[4,60,110],[5,60,105]]){
  window.onpointerdown(press());ok(!el('bLab').hidden);ok.equal(pace.value,low)
  mainMenu()
 }
-innerWidth=1200;innerHeight=800;el('profile').selectedIndex=0
+innerWidth=1200;innerHeight=800
 launchMode('practice');click(1);click(0);click(0);frame(clock)
 el('bMode').selectedIndex=2
 for(const kind of ['quick','coalesced','second touch']){
@@ -181,7 +182,7 @@ for(const timing of ['early','green','late',.919,.9205,.97,null]){
 }
 mainMenu()
 launchMode('practice');click(0);batOver();batOver();ok.equal(practiceBalls,12)
-mainMenu();click(3);ok(toss.open);toss.close()
+mainMenu();click(3);ok(hub.innerHTML.includes('Pick your team'));click(0);ok(toss.open);toss.close()
 gameType='full';startRound(1,false);click(0);el('captain').selectedIndex=1;click(0)
 ok.equal(session.cap,1)
 function changeField(i){

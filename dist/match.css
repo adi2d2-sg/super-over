@@ -183,3 +183,19 @@ body.bowling{touch-action:none}
 }
 @media(orientation:portrait){#bDrawer{flex-direction:column;align-items:flex-start;gap:6px}#defend :is(#bToggle,#bSwap){height:40px;font-size:12px;padding:0 10px}}
 #hub .resume{display:block;width:100%;margin:0 0 6px;padding:14px;font-size:17px}
+/* Team and bowler cards. */
+#hub .teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:12px 0}
+#hub .teams button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;font-size:14px}
+#hub .teams svg{width:46px;height:39px}
+#hub .bowlers{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:8px;margin:10px 0}
+#hub .bowlers button{display:block;text-align:left;padding:10px 12px}
+#hub .bowlers b{display:flex;justify-content:space-between;gap:8px;font-size:16px;letter-spacing:0}
+#hub .bowlers i{all:unset;font:700 17px/1.1 Arial;color:#ffc93c;white-space:nowrap;letter-spacing:1px}
+#hub .bowlers u{text-decoration:none;color:#ffffff38}
+#hub .bowlers span,#hub .bowlers em{display:block;font:600 12.5px/1.45 Arial;opacity:.86}
+#hub .bowlers em{color:#dcff43;opacity:1}
+#hub :is(.teams,.bowlers) button[aria-pressed=true]{outline:3px solid #dcff43;outline-offset:-3px;background:#2b4f82}
+#hub:has(.bowlers) .actions{position:sticky;bottom:calc(-1*clamp(12px,3vw,30px));padding:8px 0 clamp(12px,3vw,30px);background:#0a1f3f}
+@media(orientation:landscape) and (max-height:520px){#hub:has(.bowlers) .actions{bottom:-12px;padding-bottom:12px}}
+#bSummary b{white-space:nowrap}
+@media(orientation:portrait){#bSummary b{font-size:min(20px,5vw)}}

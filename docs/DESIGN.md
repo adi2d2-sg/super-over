@@ -85,7 +85,7 @@ The player wanted to see the striker at the far end, as in a televised match. Th
 
 ### The crease and batting order
 
-Vaibav Suryavanshi opens left-handed with Siddarth A. Kabir Sen is the reserve. The partner and reserve receive random handedness at innings setup. Odd runs swap the batters, a dismissal introduces the reserve and the second dismissal ends the innings. The named opener, partner and spelling here follow the current game.
+Vaibav Suryavanshi opens left-handed with Siddarth A. Kabir Sen is the reserve. **Unreleased:** that is now India’s order, and nine other teams have their own. See chapter 25. The partner and reserve receive random handedness at innings setup. Odd runs swap the batters, a dismissal introduces the reserve and the second dismissal ends the innings. The named opener, partner and spelling here follow the current game.
 
 Five crease positions move the guard in 0.23-unit steps. The visible line call ranges from Far left to Far right. The pitch circle and callout give the player time to choose a position and stance. Moving the camera or changing control size must preserve those cues.
 
@@ -155,7 +155,7 @@ Bowling started as a separate mechanics test. The live design now gives the play
 
 ### The pre-delivery sequence
 
-1. Read the opposing lineup. Select Express right, Left-arm quick, Swing specialist, Left-arm medium, Off-spinner, Leg-spinner, Left-arm orthodox or Left-arm wrist spin. Advanced lets the player combine an arm with fast, medium, finger spin or wrist spin.
+1. Read the opposing lineup. **Unreleased:** choose a bowler by name, see chapter 25. In release 42, select Express right, Left-arm quick, Swing specialist, Left-arm medium, Off-spinner, Leg-spinner, Left-arm orthodox or Left-arm wrist spin. Advanced lets the player combine an arm with fast, medium, finger spin or wrist spin.
 2. Select captaincy. In the match, the side Setup button exposes mode, over or around the wicket, field and batter information. It starts collapsed because the old top panel covered the striker on portrait phones. **Unreleased:** a separate button beside Setup switches between over and around the wicket in one tap.
 3. Tap the stitched red ball to cycle deliveries. Drag vertically on the ball to change revolutions. Set speed on the gradient slider. Tap or drag on the pitch to set line and length. Each input updates the relevant preview.
 4. Start the run-up. The ball, slider and drawer disappear. The timing strip and red approach ring take their place. The delivery review reports speed, length, timing and distance off target. Next brings the settings back.
@@ -347,7 +347,7 @@ The wagon wheel plots recorded contact endpoints from the striker. Selecting a d
 
 Decided matches award 50 XP for a win and 20 for a loss. A tie continues without a decided-match award. The career records wins, streak, best innings, scoring, wickets, conceded runs, dots and legal balls. The batting-only and bowling-only challenges exclude the side of the score that the simulator supplied.
 
-Jersey colors unlock at 100 and 250 XP. Badge checks include a first win, ten consecutive wins, 36 runs, consecutive wickets, a shutout, defending five or fewer, a last-ball chase and six legal yorkers. These rewards change the record or appearance. They do not change the timing windows.
+Jersey colors unlock at 100 and 250 XP. **Unreleased:** an unlocked color replaces the team shirt. Badge checks include a first win, ten consecutive wins, 36 runs, consecutive wickets, a shutout, defending five or fewer, a last-ball chase and six legal yorkers. These rewards change the record or appearance. They do not change the timing windows.
 
 | Browser storage | Purpose |
 | --- | --- |
@@ -425,6 +425,8 @@ Automated coverage exercises the game logic with mocked browser and rendering in
 | tests/assets.cjs | **Unreleased.** Model fitting, shared downloads and the fallback when a file is missing |
 | tests/striker.cjs | **Unreleased.** Every shot for both hands: grip, feet, limb lengths, bat-to-ball contact, swipe side and kit color. Every other player while waiting, bowling, running and signalling, and no T-pose before a match |
 | tests/lbw.cjs | **Unreleased.** Every tracking verdict for both hands, how often the umpire is right, when reviews are kept, and the bowling side button |
+| tests/aim.cjs | **Unreleased.** 192 deliveries against their aiming lines, which way each one moves, and leaving and resuming a match |
+| tests/teams.cjs | **Unreleased.** Ten teams, kits that swap with the innings, India’s openers and bowler ratings |
 | tests/extras.cjs | **Unreleased.** Wides, no-balls and free hits in both innings, ball counts, and the umpire’s six signals |
 
 tests/full.cjs uses random outcomes and used to fail in 1 to 2 runs in 100. Both causes were in the test itself: a run-out off a free hit, and a release placed exactly on the no-ball line. They are fixed, so treat a failure as real.
@@ -608,3 +610,36 @@ Fielders used to swing their legs to a clock and slide to the ball, often at 2.5
 ### Phones held sideways
 
 The controls used to cover about 40% of the screen height across the full width. While aiming, the delivery and speed cards now sit in the lower corners, under the thumbs. The batting controls do the same.
+
+### Running between the wickets
+
+Batters used to flip round between runs, and their arms kept moving after the last one. They now slow down, touch down, turn and stop. A three takes 4.8 seconds instead of 2.8.
+
+About one run in ten is close, meaning the fielding side needed almost no more time to prevent it. The batter then dives, the throw arrives just behind him and the banner reads Safe. AI batters who are run out also dive. The player’s own batters cannot be run out.
+
+## 25 · Unreleased: teams, named bowlers and corrected movement
+
+### Ten teams
+
+After choosing a full match, a batting challenge or a bowling challenge, the player picks one of ten Test-playing countries and an opponent. Surprise me picks a random opponent. The choice is remembered. Practice uses the last team. Afghanistan and Ireland are not included.
+
+Each team has seven batters and five bowlers with invented names. Suryavanshi and Siddarth A always open for India. The AI picks three of its seven batters for each innings.
+
+**Kits.** Batters used to be blue and fielders yellow in both innings. Each side now keeps its own colors when the innings change. If two shirts look alike, the opponent wears its second kit. The umpire changes shirt if his would match either side. The kits use national colors only, with no badges or sponsors.
+
+### Choosing a bowler
+
+Bowlers are listed by name with their style, speed, control and movement. Speed moves the natural range. Control changes the width of the green zone. Movement changes swing and turn. A rating of 75 is average. Economy and wickets are for show.
+
+**Stars** compare the five bowlers against the three batters named. They use each batter’s rating against pace or spin, then the bowler’s own ratings. The best match is selected first. In simulated overs, five-star bowlers conceded about one run an over less than one-star bowlers and took more wickets.
+
+### Movement and the aiming line
+
+Off breaks, leg breaks, googlies, cutters, inswing and outswing all moved the wrong way. They are corrected. A right-arm off break now turns in to a right-hander from either side of the wicket. Inswing always comes in to the batter, whichever hand he uses. Turn is about a quarter smaller, and a spinner’s first aim allows for it.
+
+The dotted line used to begin at the bounce. It now begins at the bowler’s hand, so changing sides shows the new angle.
+
+### Leaving a match
+
+Menu used to end the match at once. It now pauses it, and the main menu offers Resume match until another match starts. The bowler screen has a Back button to the batters.
+

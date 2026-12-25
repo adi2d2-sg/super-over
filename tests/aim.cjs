@@ -12,11 +12,13 @@ const ok=require('assert'),click=i=>hub.onclick({target:{closest:()=>({dataset:{
 const e={isPrimary:true,pointerId:1,clientX:250,clientY:300,target:el('bGo')}
 const dots=c=>S.children.filter(o=>o.material?.color?.getHex()===c&&o.visible)
 el('letsPlay').onclick();el('bMode').selectedIndex=0
+// One average bowler of every style.
+mine={...mine,bowlers:styles.map(([name],style)=>({name,style,pace:75,control:75,movement:75}))}
 // Seen by the bowler, left is +x. Expected movement: -1 to his right, 1 to his left, for a right-arm bowler.
 const spin={'Off break':-1,'Leg break':1,'Googly':-1,'Off cutter':-1,'Leg cutter':1,'Orthodox':1,'Wrist spin':-1}
 const seen=new Set();let checks=0
 for(let profile=0;profile<8;profile++)for(const hand of [1,-1]){
- launchMode('bowl');squad.forEach(p=>p.hand=hand);click(0);el('profile').selectedIndex=profile;el('captain').selectedIndex=1;click(0);frame(clock)
+ launchMode('bowl');squad.forEach(p=>p.hand=hand);click(0);session.pick=profile;el('captain').selectedIndex=1;click(0);frame(clock)
  if(profile>3)ok(Math.abs(dots(0xfffce6)[11].position.x)<.15,'A spinner starts on the stumps')
  const left=[1,3,6,7].includes(profile),rhb=hand===-1
  for(let v=0;v<6;v++){
@@ -34,7 +36,7 @@ for(let profile=0;profile<8;profile++)for(const hand of [1,-1]){
    for(const p of drawn){const near=Math.min(...path.map(q=>q.distanceTo(p)));ok(near<.34,name+' '+side+' strays '+near.toFixed(2)+' at '+p.z.toFixed(1))}
    const drop=drawn[13],last_=drawn[25],before=drawn[12];ends[side]={turn:(last_.x-before.x)/(last_.z-before.z)-(drop.x-drawn[9].x)/(drop.z-drawn[9].z),end:last_.x,angle:drop.x-drawn[0].x}
    // Start again with the same bowler and delivery.
-   launchMode('bowl');squad.forEach(p=>p.hand=hand);click(0);el('profile').selectedIndex=profile;click(0);while(el('bDelivery').textContent!==name)el('bLeather').onclick({detail:0});frame(clock);checks++
+   launchMode('bowl');squad.forEach(p=>p.hand=hand);click(0);session.pick=profile;click(0);while(el('bDelivery').textContent!==name)el('bLeather').onclick({detail:0});frame(clock);checks++
   }
   // The same delivery breaks the same way from either side. Only the angle of approach changes.
   if(spin[name]){
@@ -50,11 +52,11 @@ for(let profile=0;profile<8;profile++)for(const hand of [1,-1]){
 }
 console.log(checks+' deliveries match their aiming lines')
 // Looking at the batters from the bowler screen, then the main menu and back.
-launchMode('bowl');const who=squad.map(p=>p.name).join();ok(hub.innerHTML.includes('Opposition lineup'))
-click(0);ok(hub.innerHTML.includes('Choose your bowler'));el('profile').selectedIndex=5;click(1)
-ok(hub.innerHTML.includes('Opposition lineup')&&squad.map(p=>p.name).join()===who);click(0);ok(/selected>Leg-spinner/.test(hub.innerHTML),'Choice kept')
+launchMode('bowl');const who=squad.map(p=>p.name).join();ok(hub.innerHTML.includes(foe.name+' batters'))
+click(0);ok(hub.innerHTML.includes('Choose your bowler'));session.pick=5;click(1)
+ok(hub.innerHTML.includes(foe.name+' batters')&&squad.map(p=>p.name).join()===who);click(0);ok(/data-bowler=.5. aria-pressed=.true/.test(hub.innerHTML),'Choice kept')
 const need=defence;click(2);ok(hub.innerHTML.includes('Resume match'));click(8);ok(hub.innerHTML.includes('Choose your bowler')&&defence===need&&squad.map(p=>p.name).join()===who)
-el('profile').selectedIndex=0;click(0);frame(clock);ok(bowling)
+session.pick=0;click(0);frame(clock);ok(bowling)
 // Out and back in the middle of the innings.
 opponent=3;const now_=bowling;el('bMenu').onclick();ok(hub.innerHTML.includes('Match paused'));click(1);ok(hub.innerHTML.includes('Resume match')&&bowling===now_)
 click(1);click(1);ok(hub.innerHTML.includes('Resume match'),'Still there after another screen');clock+=60000;click(8);ok(!hub.open&&bowling===now_&&opponent===3&&document.body.className==='bowling')
@@ -63,6 +65,6 @@ frame(clock);window.onpointerdown(e);ok(el('bGo').hidden,'Plays on')
 mainMenu();ok(!hub.innerHTML.includes('Resume match'));launchMode('bat');exitOpening();act();clock+=1000;frame(clock);const flew=clock-start
 el('help').onclick();clock+=30000;el('home').onclick();ok(hub.innerHTML.includes('Resume match'));clock+=30000;click(8);ok.equal(clock-start,flew);ok.equal(state,'flight')
 // Another match replaces it.
-el('help').onclick();el('home').onclick();click(5);ok(held===null&&gameType==='bowl'&&hub.innerHTML.includes('Opposition lineup'));mainMenu();ok(!hub.innerHTML.includes('Resume match'))
+el('help').onclick();el('home').onclick();click(5);ok(held,'Kept until a team is chosen');click(0);ok(held===null&&gameType==='bowl'&&hub.innerHTML.includes(foe.name+' batters'));mainMenu();ok(!hub.innerHTML.includes('Resume match'))
 console.log('aim and menus ok',[...seen].sort().join(' '));process.exit(0)
 `)
