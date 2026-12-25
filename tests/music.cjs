@@ -5,6 +5,7 @@ let els={},element=()=>({paused:true,play(){this.paused=false;return Promise.res
 global.document={body:{setAttribute(){},append(){}},createElement:element,getElementById:id=>els[id]??=element(),querySelector:element}
 global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.window={};global.requestAnimationFrame=()=>{}
 eval(require('fs').readFileSync('game.js','utf8')+`
+aiExtra=()=>'' // Extras have their own test.
 function check(v){if(!v)throw Error(state+' '+last)}
 el("letsPlay").onclick()
 closeHub();gameType="legacy"
@@ -21,10 +22,10 @@ audio.createStereoPanner=()=>{const p={value:0};pans.push(p);return {pan:p,conne
 audio.createOscillator=node
 muted=false
 last=1;contactMade=true;aim=-1
-fieldAudio(.15,.12,true);fieldAudio(.16,.13,true)
-fieldAudio(.9,.75,true);fieldAudio(.92,.77,true)
+fieldAudio(.15,.9,true);fieldAudio(.16,.9,true)
+fieldAudio(.9,.9,true);fieldAudio(.92,.9,true)
 check(played.join(',')==='step1,step3,glove'&&pans.at(-1).value<0)
-slowCut=true;fieldAudio(.1,.1,true);check(played.length===3)
+slowCut=true;fieldAudio(.1,.9,true);check(played.length===3)
 el('musicVolume').value=31;el('musicVolume').oninput()
 check(channels.music.gain.value===.31&&channels.match.gain.value===.9)
 tied=false;runs=10;opponent=8

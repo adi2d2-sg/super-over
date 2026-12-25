@@ -20,7 +20,7 @@
 #hub .scoreLine{font-size:clamp(18px,3vw,28px);color:white}
 #hub .series{display:flex;gap:5px;flex-wrap:wrap}
 #hub .series b{background:#ffffff17;border-radius:7px;min-width:34px;padding:7px;text-align:center}
-body.bowling>:not(#defend):not(canvas):not(dialog),body.menu>:not(dialog):not(canvas){display:none!important}
+body.bowling>:not(#defend):not(#hawkEye):not(canvas):not(dialog),body.menu>:not(dialog):not(canvas){display:none!important}
 body.bowling:after{display:none}
 body.bowling canvas{z-index:0;touch-action:none}
 #defend{position:fixed;inset:0;pointer-events:none;z-index:10;font-size:clamp(12px,1.55vw,17px)}
@@ -137,3 +137,48 @@ body.bowling{touch-action:none}
 .timingDemo i{position:absolute;top:-5px;width:5px;height:22px;border-radius:4px;background:white;box-shadow:0 1px 5px #081424;left:70%}
 @media(prefers-reduced-motion:no-preference){.timingDemo i{animation:demoRelease 2.8s infinite linear}}
 @keyframes demoRelease{0%{left:0}55%,90%{left:70%}100%{left:70%;opacity:0}}
+
+#hawkEye{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(94vw,430px);box-sizing:border-box;padding:12px 14px;background:#061732f2;border:1px solid #81baf755;border-radius:14px;color:white;font:600 14px Arial;z-index:30}
+#hawkEye[hidden]{display:none}
+#hawkEye small{display:block;font:bold 11px Arial;letter-spacing:1.4px;color:#dcff43}
+#hawkRows div{display:grid;grid-template-columns:76px 1fr auto;align-items:center;min-height:30px;margin-top:4px;padding:0 10px;border-radius:7px;background:#ffffff12}
+#hawkRows div b{grid-column:3;font-size:14px}
+#hawkRows svg{width:100%;height:22px;padding:0 8px;box-sizing:border-box}
+#hawkRows path{fill:none;stroke:#7fd8ff;stroke-width:1.4}
+#hawkRows .hit{background:#c22a32}#hawkRows .call{background:#b86a08}#hawkRows .miss{background:#1d7f4c}
+#hawkResult{display:block;min-height:26px;margin:9px 0 8px;font:italic 900 21px/26px Arial}
+#hawkResult.out{color:#ff7b80}#hawkResult.safe{color:#74e6a4}
+#hawkNext{width:100%;padding:11px;border:0;border-radius:10px;background:#dbff36;color:#061c37;font:900 15px Arial;cursor:pointer}
+@media(max-height:570px){#hawkEye{left:auto;right:12px;transform:none;width:310px}#hawkRows div{min-height:24px;margin-top:3px}}
+
+/* One tap changes the bowling side, without opening Setup. */
+#bDrawer{display:flex;gap:8px;pointer-events:none}
+#defend #bSwap{display:flex;width:auto;align-items:center;gap:6px;background:#081c39f5;border:1px solid #ffffff50;border-radius:12px;padding:0 12px;height:44px;font-size:13px;box-shadow:0 3px 8px #03133733}
+#bSwap svg{color:#dcff43}
+#bLab strong{letter-spacing:0;text-shadow:none;white-space:nowrap}
+#bLab strong b{display:inline;font-size:inherit}
+/* A phone held sideways: controls sit under the thumbs and the pitch stays clear. */
+@media(orientation:landscape) and (max-height:520px){
+ #defend #bSwap{height:36px}
+ #bBottom:has(#bLab:not([hidden])){display:grid;grid-template:"who . pace" auto "grip . go" auto / minmax(180px,27vw) 1fr minmax(190px,27vw);gap:6px;align-items:end;padding:0;background:none;border:0;box-shadow:none;pointer-events:none}
+ #bBottom #bLab:not([hidden]){display:contents}
+ #bSummary,#bGrip,#bPace{background:#081c39e8;border:1px solid #ffffff30;border-radius:12px;padding:5px 10px;font-size:13px;font-weight:bold;pointer-events:auto}
+ #bSummary{grid-area:who;font-size:12px;white-space:nowrap;width:max-content;min-width:100%;gap:10px}
+ #bSummary b{font-size:14px;letter-spacing:0}
+ #bGrip{grid-area:grip}
+ #bGrip strong{font-size:16px;line-height:1.25}
+ #defend #bLeather{width:54px}
+ #bPace{grid-area:pace}
+ #bPace strong{font-size:16px}
+ #bPace .pair:last-child{font-size:11px}
+ #bPace .pair:last-child b{font-size:12px;letter-spacing:0}
+ #defend #bSpeed{margin:7px 0 6px}
+ #defend #bBottom:has(#bLab:not([hidden])) #bGo{grid-area:go;width:100%;height:50px;padding:0}
+ #action{width:max(190px,25vw);height:52px;font-size:22px;border-radius:14px}
+ nav{left:auto;right:var(--gap);bottom:calc(var(--bottom) + 60px);transform:none;width:max(190px,25vw);display:grid;grid-template-columns:1fr 1fr;flex-direction:row;gap:4px}
+ nav button{width:100%;height:34px;font-size:13px}
+ #move,#mode{width:max(190px,25vw)}
+ #hint{left:50%;right:auto;bottom:var(--bottom);transform:translateX(-50%);width:auto;max-width:40vw}
+ #msg{width:max(190px,25vw)}
+}
+@media(orientation:portrait){#bDrawer{flex-direction:column;align-items:flex-start;gap:6px}#defend :is(#bToggle,#bSwap){height:40px;font-size:12px;padding:0 10px}}

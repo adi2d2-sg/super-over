@@ -5,6 +5,7 @@ let els={},element=()=>({paused:true,play(){this.paused=false;return Promise.res
 global.document={body:{setAttribute(){},append(){}},createElement:element,getElementById:id=>els[id]??=element(),querySelector:element}
 global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.window={};global.requestAnimationFrame=()=>{}
 eval(require('fs').readFileSync('game.js','utf8')+`
+aiExtra=()=>'' // Extras have their own test.
 function check(v){if(!v)throw Error(state+' '+last)}
 el("letsPlay").onclick()
 closeHub();gameType="legacy"
@@ -24,6 +25,18 @@ for(let w of [390,844,1440])for(let result of [0,1,2,3,4,6,'caught','bowled','mi
  if(tap)skip.onclick({stopPropagation(){}});else {if(last>=4||last==="W"){frame(hit+replayLength*1000+300);check(slowCut)}frame(hit+6100)}
  check(state==='ready'&&balls.length===1&&man.visible&&skip.hidden&&wickets3D.every(o=>o.rotation.x===0))
 }
+// Fielders run at human speed and never jump between frames, whatever is hit.
+let fastest=0,worst=0
+for(let n=0;n<400;n++){
+ begin(1,false);exitOpening();high=n%2===0;angle=n*.37;shot=trace(angle,high,.4+n%7*.11);last=shot.runs;caught=last==='W';contactMade=true;stroke=null;state='result';hit=0;beginReplay()
+ const before=new Map()
+ for(let q=0;q<replayLength;q+=1/60){playReplay(q);for(const p of fieldPlayers){
+  const old=before.get(p);if(old){const speed=Math.hypot(p.position.x-old[0],p.position.z-old[1])*60,turn=Math.abs(Math.atan2(Math.sin(p.rotation.y-old[2]),Math.cos(p.rotation.y-old[2])));fastest=Math.max(fastest,speed);worst=Math.max(worst,turn)}
+  before.set(p,[p.position.x,p.position.z,p.rotation.y]);check(Number.isFinite(p.position.x+p.rotation.y))
+ }}
+ finishReplay();state='ready'
+}
+console.log('fastest fielder',fastest.toFixed(1),'m/s, sharpest turn',worst.toFixed(2),'rad a frame');check(fastest<9.5&&worst<.45)
 begin(1,false);exitOpening();target=40;line=0;height=.4
 for(let j=0;j<2;j++){act();line=0;height=.4;resolve(1.32,true);frame(hit+500);finishReplay();finishReplay()}
 check(state==='end'&&wickets===2&&balls.length===2)

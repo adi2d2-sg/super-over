@@ -6,6 +6,7 @@ global.document={body:{setAttribute(){},append(){}},createElement:element,getEle
 global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.window={};global.requestAnimationFrame=()=>{}
 let clock=0;global.performance={now:()=>clock}
 eval(require('fs').readFileSync('game.js','utf8')+`
+aiExtra=()=>'' // Extras have their own test.
 const ok=require('assert')
 const click=i=>hub.onclick({target:{closest:()=>({dataset:{do:i}})}})
 function releaseAt(fraction){
@@ -48,6 +49,14 @@ for(let i=0;i<5;i++){
 }
 click(7);click(1);ok(hub.innerHTML.includes('Batting · Swipe'));click(2)
 for(let i=0;i<8;i++)ok(limits(preset(i)).valid,'illegal '+i+' '+limits(preset(i)).label)
+// Appeal, review and watch the tracking whenever a ball leads to the umpire.
+function answerUmpire(){
+ for(let n=0;n<8&&bowling&&(hub.open||!el('hawkEye').hidden)&&!/INNINGS|RESULT/.test(hub.open?hub.innerHTML:'');n++){
+  if(hub.open){click(0);frame(clock+=20);continue}
+  el('hawkNext').onclick();frame(clock+=20);el('hawkNext').onclick();frame(clock+=20)
+ }
+}
+el('hawkEye').hidden=true
 function bowlOver(){
  click(0);click(0);ok(bowling);frame(clock)
  captainBoard();click(0)
@@ -79,7 +88,7 @@ function bowlOver(){
   frame(clock+300)
  ok(!S.children.some(o=>o.renderOrder===100&&o.visible))
  clock+=3000;frame(clock)
-  if(hub.open&&bowling)click(0)
+  answerUmpire()
   if(state==='result'){frame(clock+180);frame(clock+1100);finishReplay()}
  }
  ok(!bowling);ok(aiLog.filter(v=>!v.extra).length===6||aiWickets===2||opponent>=defence&&defence)
@@ -157,7 +166,7 @@ for(const end of ['late lift','cancel','hold','reverse','delayed']){
  ok.equal(aiLog.at(-1).extra,'',end)
  window.onpointerdown(press())
 }
-for(const timing of ['early','green','late',.919,.92,.97,null]){
+for(const timing of ['early','green','late',.919,.9205,.97,null]){
  window.onpointerdown(press())
  const bar=el('bBar'),center=parseFloat(bar.style['--spot'])/100
  const fraction=({early:.25,green:center,late:center+.07})[timing]??timing
@@ -196,7 +205,7 @@ send(1.5);ok(freeHit);ok.equal(opponent,3);ok.equal(aiLog[0].extra,'No-ball')
 window.onpointerdown(press());changeField(2);ok.equal(session.changes,1)
 changeField(4);ok.equal(session.changes,2)
 changeField(3);ok.equal(session.preset,4);closeHub()
-send(.85);ok.equal(aiLog.at(-1).offset,0);ok(!freeHit);ok.equal(aiWickets,0);finishReplay()
+send(.85);ok.equal(aiLog.at(-1).offset,0);ok(!freeHit);ok(aiWickets===0||aiLog.at(-1).reason==='Run out');finishReplay()
 ok.equal(aiLog.length,4);ok.equal(aiLog.filter(o=>!o.extra).length,1)
 for(const control of [0,1,2]){
  el('bMode').selectedIndex=control

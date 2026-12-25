@@ -15,7 +15,7 @@ nav{display:grid;grid-template-columns:repeat(2,min(42vw,180px));gap:6px}nav but
 <div id="pitchInput" hidden aria-hidden="true"></div><header><strong>SUPER <em>OVER</em></strong><div><button id=full hidden aria-label="Toggle fullscreen"><svg viewBox="0 0 24 24"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg></button><button id=sound aria-label="Toggle sound"><svg viewBox="0 0 24 24"><path d="M3 9h4l6-5v16l-6-5H3Z"/><path id=wave d="M16 8q4 4 0 8M19 4q8 8 0 16"/></svg></button><button id=help aria-label="How to play"><svg viewBox="0 0 24 24"><path d="M8 8a4 4 0 1 1 6 3.5q-2 1-2 4M12 18v2"/></svg></button></div></header>
 <button id=tv aria-label="Toggle broadcast mode">Broadcast</button>
 <button id=intro hidden><span id=strap>SUPER OVER</span><span id=headline></span><span id=subline></span><span id=jump>Tap to skip</span></button>
-<span hidden id=shotName></span><span hidden id=replayFlag>REPLAY &nbsp; • &nbsp; SLOW MOTION</span>
+<span hidden id=shotName></span><div hidden id=hawkEye role=region aria-live=polite><small id=hawkTitle></small><div id=hawkRows></div><strong id=hawkResult></strong><button id=hawkNext>Skip</button></div><span hidden id=replayFlag>REPLAY &nbsp; • &nbsp; SLOW MOTION</span>
 <section><div id=scores><div>SCORE<b id=score>0/0</b></div><div> <span id=goal>TARGET</span><b id=target>–</b></div><div>BALLS LEFT<b id=left>6</b></div></div><div id=dots></div></section>
 <div id=rotate>Rotate for landscape play</div><div id=trail hidden></div><footer><button id=mode>Swipe mode</button><div id=move><span>Crease position</span><div id=steps><button aria-label="Move left">‹</button><button aria-label="Position 1">○</button><button aria-label="Position 2">○</button><button aria-label="Position 3">○</button><button aria-label="Position 4">○</button><button aria-label="Position 5">○</button><button aria-label="Move right">›</button></div></div><div id=msg><span id=striker></span><span id=partner></span><span id=deliveryText>Super Over</span></div><div id=aim aria-label="Shot direction"><button>Left</button><button class=on>Straight</button><button>Right</button></div><nav><button id=front>Front foot</button><button id=back>Back foot</button><button class=on id=ground>Grounded</button><button id=loft>Lofted</button></nav><div hidden id=track><span id=pulse aria-hidden=true>♥</span><span id=pin></span></div><button id=action>PLAY BALL</button><small id=hint>Tap or press Space to start</small></footer>
 <button id=mapBtn aria-label="Open field map" title="Field map (M)" aria-haspopup="dialog"><span id=mini></span>Field</button>
@@ -54,15 +54,16 @@ nav{display:grid;grid-template-columns:repeat(2,min(42vw,180px));gap:6px}nav but
   <div id="tossActions"><button id="tossA"></button><button id="tossB"></button></div>
  </div>
 </dialog>
-<link rel=stylesheet href="match.css?v=43">
+<link rel=stylesheet href="match.css?v=45">
 <span id="venueName" hidden></span><dialog id="hub"></dialog>
 <div id="defend" hidden>
 <div id="bTop"><button id="bMenu">☰ Menu</button><div id="bScore"></div><button id="bSound">Sound</button></div>
 <div id="bDrawer">
 <button id="bToggle" aria-controls="bSetup" aria-expanded="false" aria-label="Bowling setup"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><g fill="#081c39"><circle cx="8" cy="6" r="2.5"/><circle cx="16" cy="12" r="2.5"/><circle cx="9" cy="18" r="2.5"/></g></svg>Setup</button>
+<button id="bSwap" aria-label="Change bowling side"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15M15 4l4 4-4 4M20 16H5M9 12l-4 4 4 4"/></svg><span id="bSwapName">Over the wicket</span></button>
 <div id="bSetup" hidden>
 <select id="bMode" aria-label="Control"><option>Classic</option><option>Precision</option><option>Swipe</option></select>
-<select id="bSide" aria-label="Approach"><option>Over wicket</option><option>Around wicket</option></select>
+<select id="bSide" aria-label="Approach"><option>Over the wicket</option><option>Around the wicket</option></select>
 <button id="bField">Field</button><button id="bIntel">Batter info</button>
 </div>
 </div>
@@ -90,4 +91,4 @@ nav{display:grid;grid-template-columns:repeat(2,min(42vw,180px));gap:6px}nav but
  <strong id="bPrompt">Swipe up</strong>
 </div><div id="bHint"><div id="bTip"></div><div id="bBar" hidden><span id="bPulse" aria-hidden="true">♥</span><span id="bPin"></span></div></div><button id="bGo">BOWL</button></div>
 </div>
-<script src=three.min.js></script><script src="game.js?v=49"></script></html>
+<script src=three.min.js></script><script src="game.js?v=51"></script></html>

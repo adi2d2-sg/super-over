@@ -156,7 +156,7 @@ Bowling started as a separate mechanics test. The live design now gives the play
 ### The pre-delivery sequence
 
 1. Read the opposing lineup. Select Express right, Left-arm quick, Swing specialist, Left-arm medium, Off-spinner, Leg-spinner, Left-arm orthodox or Left-arm wrist spin. Advanced lets the player combine an arm with fast, medium, finger spin or wrist spin.
-2. Select captaincy. In the match, the side Setup button exposes mode, over or around the wicket, field and batter information. It starts collapsed because the old top panel covered the striker on portrait phones.
+2. Select captaincy. In the match, the side Setup button exposes mode, over or around the wicket, field and batter information. It starts collapsed because the old top panel covered the striker on portrait phones. **Unreleased:** a separate button beside Setup switches between over and around the wicket in one tap.
 3. Tap the stitched red ball to cycle deliveries. Drag vertically on the ball to change revolutions. Set speed on the gradient slider. Tap or drag on the pitch to set line and length. Each input updates the relevant preview.
 4. Start the run-up. The ball, slider and drawer disappear. The timing strip and red approach ring take their place. The delivery review reports speed, length, timing and distance off target. Next brings the settings back.
 
@@ -164,7 +164,7 @@ Bowling started as a separate mechanics test. The live design now gives the play
 
 | State | Portrait | Landscape |
 | --- | --- | --- |
-| Aim | Batter summary above grip, slider and full-width action. | Grip and speed share a compact row beside the action. |
+| Aim | Batter summary above grip, slider and full-width action. | Grip and speed share a compact row beside the action. **Unreleased:** on a phone they move to the two lower corners. |
 | Run-up | Keep the center clear. Put a transparent swipe guide on the right. | Keep the timing strip low and the pitch mark above it. |
 | Result | Show the field replay or drill feedback, then Next. | Same result and settings. Reframe the action for the wider view. |
 
@@ -243,7 +243,7 @@ The player reported valid early swipes being lost. Early versions relied on a se
 
 **Bounce point.** An early timing miss reduces depth, bringing the bounce closer to the batter. A late miss increases depth. Error is bounded, and sideways drift can also change the line. The selected speed stays fixed. A very early ball can turn into a full toss.
 
-**Arrival.** A good release can still swing wide or miss the wicket. An inaccurate but timely stroke remains eligible for a wide. No-ball takes precedence over wide. Each extra adds one to the AI, consumes no legal ball and requires a replacement unless the chase has ended. A no-ball sets a free hit. Further extras preserve it. Among implemented dismissals, only a run-out survives the free hit.
+**Arrival.** A good release can still swing wide or miss the wicket. An inaccurate but timely stroke remains eligible for a wide. No-ball takes precedence over wide. Each extra adds one to the AI, consumes no legal ball and requires a replacement unless the chase has ended. A no-ball sets a free hit. Further extras preserve it. Among implemented dismissals, only a run-out survives the free hit. **Unreleased:** the wide lines are tighter and the AI bowler gives extras too. See chapter 24.
 
 > Regression case · Swipe early, lift early, wait for the bowler and observe an offset. Repeat through green with a lift in red. The second stroke should retain zero bounce offset.
 
@@ -287,7 +287,7 @@ The editor also protects playability. Reject positions beyond radius 42 around t
 
 ### Appeals
 
-A potential LBW or caught-behind decision opens a 3.5-second appeal. Howzat accepts the decision. Leave it or let time expire and the outcome becomes a dot. A missed appeal never creates an extra delivery. No DRS review follows. Other modeled dismissals include bowled, caught, caught and bowled, stumped and run out.
+A potential LBW or caught-behind decision opens a 3.5-second appeal. Howzat accepts the decision. Leave it or let time expire and the outcome becomes a dot. A missed appeal never creates an extra delivery. No DRS review follows in release 42. **Unreleased:** an LBW appeal now goes to the umpire and can be reviewed. See chapter 24. Other modeled dismissals include bowled, caught, caught and bowled, stumped and run out.
 
 > The limits above describe release 42. Validate any formal claim against the playing conditions for the intended competition and season before advertising rules compliance.
 
@@ -307,7 +307,7 @@ The visual direction shifted from realistic concept images to recognizable low-p
 
 ### What happens after contact
 
-A replay shows the chosen path, fielder effort, catch or running. A dot starts with about 1.3 seconds of replay, a four 2.1 seconds and a six 2.55 seconds. Broadcast can add a 1.65-second highlight for a boundary or wicket. An umpire cut can add 1.35 seconds. The official signals the outcome. The player can skip rather than watch every cut. **Unreleased:** a hit now holds the camera on the batter before this replay starts. See chapter 23.
+A replay shows the chosen path, fielder effort, catch or running. A dot starts with about 1.3 seconds of replay, a four 2.1 seconds and a six 2.55 seconds. Broadcast can add a 1.65-second highlight for a boundary or wicket. An umpire cut can add 1.35 seconds. The official signals the outcome. The player can skip rather than watch every cut. **Unreleased:** a hit now holds the camera on the batter before this replay starts. See chapter 23. Fielders also run, gather and throw differently. See chapter 24.
 
 The result is already known when the replay starts. Store poses, play the presentation and restore the actors exactly once on exit. The same completion logic handles natural playback and a skip. Reduced motion suppresses additional highlights and official cuts. A victory adds confetti.
 
@@ -424,8 +424,10 @@ Automated coverage exercises the game logic with mocked browser and rendering in
 | tests/music.cjs | Opening sound, field cues, mixer, ending and mute behavior |
 | tests/assets.cjs | **Unreleased.** Model fitting, shared downloads and the fallback when a file is missing |
 | tests/striker.cjs | **Unreleased.** Every shot for both hands: grip, feet, limb lengths, bat-to-ball contact, swipe side and kit color. Every other player while waiting, bowling, running and signalling, and no T-pose before a match |
+| tests/lbw.cjs | **Unreleased.** Every tracking verdict for both hands, how often the umpire is right, when reviews are kept, and the bowling side button |
+| tests/extras.cjs | **Unreleased.** Wides, no-balls and free hits in both innings, ball counts, and the umpire’s six signals |
 
-tests/full.cjs uses random outcomes and fails in roughly 1 to 2 runs in 100. The published source did the same before the model work began. Rerun it before treating a single failure as a regression.
+tests/full.cjs uses random outcomes and used to fail in 1 to 2 runs in 100. Both causes were in the test itself: a run-out off a free hit, and a release placed exactly on the no-ball line. They are fixed, so treat a failure as real.
 
 ### Physical checks still required
 
@@ -446,7 +448,7 @@ tests/full.cjs uses random outcomes and fails in roughly 1 to 2 runs in 100. The
 | Seam Lab | Independent trial of taps, RPM drag, speed and timing. The web game adopted these controls with live target, movement and AI response. |
 | Commentary Lab | Independent voice tester. Indian English Classic and Energetic are two readings from one male voice. No production narrator selected. |
 | Android TV 0.1 | Separate offline batting fork. Android TV 8+, WebView, WebGL and hardware acceleration. APK and source exist outside the web repository. No Play Store release or confirmed hardware acceptance. |
-| Pitch and review | Pitch-condition effects and DRS explicitly deferred. A timed appeal is already live. |
+| Pitch and review | Pitch-condition effects explicitly deferred. A timed appeal is live. LBW ball tracking is built and awaiting release. See chapter 24. |
 | Larger scope | Multiplayer, synchronized accounts, server careers and licensed athlete assets have no committed release plan. |
 | Models and shot animation | **Unreleased**, on the striker-spike branch. Tested in a desktop browser at phone size, not yet on a phone. |
 
@@ -565,3 +567,44 @@ The player asked to see the shot before the camera follows the ball. The downswi
 ### Shot poses
 
 ![Each shot animation just after contact](shot-poses.jpg)
+
+## 24 · Unreleased: reviews, extras, umpire and fielding
+
+These changes follow playtest requests on 24 and 25 December 2026.
+
+### LBW and ball tracking
+
+A missed ball that meets the pad brings an appeal. The umpire decides, and either side can ask for ball tracking. It replays the delivery the player bowled, using the same path the game already calculated, and shows four rows: bat, pitching, impact and wickets.
+
+| Situation | Result |
+| --- | --- |
+| Thin edge onto the pad | Not out. The trace spikes and the review ends there. |
+| Pitched outside leg | Not out |
+| Struck outside off, playing a shot | Not out |
+| Struck outside off, no shot offered | Can be out |
+| Less than half the ball on the line or the stumps | Umpire’s call. The original decision stands. |
+| Full ball that never bounced | Judged without a pitching row |
+
+**The umpire is right 90% of the time.** Each decision rolls a number from 0 to 100. Below 90 he gives the correct answer. From 90 he gives the wrong one. A ball that is umpire’s call has no right answer, so it is an even chance. Each side has one review an innings and keeps it if the decision is overturned or comes back as umpire’s call.
+
+The game calls this Ball Tracking. Hawk-Eye and UltraEdge are other companies’ brand names.
+
+### Wides, no-balls and free hits
+
+A ball is wide when it passes more than 0.9 m outside off or 0.6 m down leg. The off-side limit is painted on the pitch. The old limit was 1.03 m on both sides. A ball the batter hits is not a wide.
+
+When the player bats, the AI bowls a wide about 6 times in 100 and a no-ball about 3 times in 100. The red ring shows a wide before the ball arrives. Leave it for a run, or move across and hit it. The umpire calls a no-ball as the bowler lets go, so the player can swing freely. The next legal ball is a free hit. Practice nets have no extras.
+
+### Umpire signals
+
+![The umpire signals out, four, six, wide, no-ball and free hit](umpire-signals.jpg)
+
+Signals now play in both innings. While bowling, Next skips them.
+
+### Fielding
+
+Fielders used to swing their legs to a clock and slide to the ball, often at 2.5 to 3.6 m/s. They now turn, sprint at about 7.6 m/s and slow down. Their stride follows the ground covered, so their feet do not slip. They bend to gather and throw to the keeper. Other fielders move to back up. On a four, the chasing fielder starts early and dives only if he can reach the ball. None of this changes the score, which is settled before the replay.
+
+### Phones held sideways
+
+The controls used to cover about 40% of the screen height across the full width. While aiming, the delivery and speed cards now sit in the lower corners, under the thumbs. The batting controls do the same.

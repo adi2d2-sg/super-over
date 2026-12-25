@@ -5,6 +5,7 @@ let els={},element=()=>({paused:true,play(){this.paused=false;return Promise.res
 global.document={body:{setAttribute(){},append(){}},createElement:element,getElementById:id=>els[id]??=element(),querySelector:element}
 global.innerHeight=800;global.innerWidth=1200;global.devicePixelRatio=1;global.window={navigator:{maxTouchPoints:5}};global.requestAnimationFrame=()=>{}
 eval(require('fs').readFileSync('game.js','utf8')+`
+aiExtra=()=>'' // Extras have their own test.
 function check(v){if(!v)throw Error(state+' '+last)}
 check(swipe&&el('bMode').selectedIndex===2)
 el("letsPlay").onclick()

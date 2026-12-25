@@ -33,6 +33,7 @@ global.fetch=url=>{
  return Promise.resolve({ok:false})
 }
 eval(require('fs').readFileSync('game.js','utf8')+`
+aiExtra=()=>'' // Extras have their own test.
 const ok=require('assert')
 ok(!willow.userData.model,'Models must not block start-up')
 setTimeout(()=>{

@@ -12,6 +12,7 @@ const read=f=>{const b=require('fs').readFileSync(f);return b.buffer.slice(b.byt
 global.fetch=url=>Promise.resolve(url==='assets/manifest.json'?{ok:true,json:()=>Promise.resolve(Object.fromEntries(['striker','fielder','keeper','umpire'].map(k=>[k,{file:k+'.glb'}])))}:
  /^assets\/(striker|fielder|keeper|umpire)\.glb$/.test(url)?{ok:true,arrayBuffer:()=>Promise.resolve(read(url))}:{ok:false})
 eval(require('fs').readFileSync('game.js','utf8')+`
+aiExtra=()=>'' // Extras have their own test.
 const ok=require('assert')
 setTimeout(()=>{
  const {bone,mesh,rest}=skinned[0]||{}
